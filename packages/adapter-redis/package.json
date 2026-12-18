@@ -1,6 +1,6 @@
 {
   "name": "@reaatech/idempotency-middleware-adapter-redis",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Redis storage adapter for @reaatech/idempotency-middleware",
   "license": "MIT",
   "author": "Rick Somers <rick@reaatech.com> (https://reaatech.com)",
