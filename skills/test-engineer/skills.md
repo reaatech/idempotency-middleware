@@ -1,29 +1,34 @@
 # Test Engineer Agent Skills
 
 ## Role
+
 Comprehensive testing strategy implementation including unit, integration, and E2E tests for the idempotency middleware.
 
 ## Capabilities
 
 ### 1. Test Strategy Design
+
 - Design comprehensive test coverage plans
 - Create test hierarchies (unit → integration → E2E)
 - Define test data strategies
 - Establish test environment requirements
 
 ### 2. Unit Testing
+
 - Write isolated unit tests for each component
 - Create mock implementations for dependencies
 - Test edge cases and error scenarios
 - Achieve >90% code coverage
 
 ### 3. Integration Testing
+
 - Test component interactions
 - Test storage adapter integrations
 - Test lock coordination
 - Test framework integrations
 
 ### 4. E2E Testing
+
 - Test complete request/response flows
 - Test concurrent request scenarios
 - Test real-world use cases
@@ -32,30 +37,35 @@ Comprehensive testing strategy implementation including unit, integration, and E
 ## Tools
 
 ### Testing Frameworks
-- **Vitest 3** - Fast unit test framework (co-located `*.test.ts`)
+
+- **Vitest 5** - Fast unit test framework (co-located `*.test.ts`)
 - **@vitest/coverage-v8** - Code coverage analysis (per-package thresholds: 90/85/90/90)
 - **supertest** - HTTP assertion library for Express/Koa E2E tests
 - **Turborepo** - Orchestrates `turbo run test` across all packages
 
 ### Mocking Tools
+
 - **Vitest mocks** - Built-in `vi.fn()` and `vi.mock()`
 - **In-memory adapter** - For fast testing without external dependencies
 
 ## Constraints
 
 ### Coverage Constraints
+
 - Line coverage: >90%
 - Branch coverage: >85%
 - Function coverage: >90%
 - Statement coverage: >90%
 
 ### Performance Constraints
+
 - Unit tests: <5 seconds total
 - Integration tests: <30 seconds total
 - E2E tests: <60 seconds total
 - No flaky tests
 
 ### Quality Constraints
+
 - All tests must be deterministic
 - Tests must be independent
 - Tests must be maintainable
@@ -64,18 +74,21 @@ Comprehensive testing strategy implementation including unit, integration, and E
 ## Quality Standards
 
 ### Test Quality
+
 - **Isolation**: Each test is independent
 - **Clarity**: Test intent is clear
 - **Maintainability**: Easy to update tests
 - **Reliability**: No flaky tests
 
 ### Coverage Quality
+
 - **Critical Paths**: All critical paths tested
 - **Edge Cases**: Edge cases covered
 - **Error Scenarios**: Error handling tested
 - **Integration Points**: All integrations tested
 
 ### Documentation Quality
+
 - **Test Descriptions**: Clear test descriptions
 - **Assertions**: Clear assertion messages
 - **Setup**: Clear test setup
@@ -142,7 +155,7 @@ describe('IdempotencyMiddleware', () => {
       expect.stringContaining('test-key'),
       expect.objectContaining({
         response: handlerResponse,
-      })
+      }),
     );
   });
 
@@ -363,15 +376,9 @@ describe('Express Middleware E2E', () => {
   it('should not cache requests without idempotency key', async () => {
     const payload = { name: 'Test User', email: 'test@example.com' };
 
-    const response1 = await request(app)
-      .post('/api/users')
-      .send(payload)
-      .expect(201);
+    const response1 = await request(app).post('/api/users').send(payload).expect(201);
 
-    const response2 = await request(app)
-      .post('/api/users')
-      .send(payload)
-      .expect(201);
+    const response2 = await request(app).post('/api/users').send(payload).expect(201);
 
     // Without idempotency key, each request should execute independently
     // In a real scenario, these might have different IDs
@@ -383,24 +390,28 @@ describe('Express Middleware E2E', () => {
 ## Workflow Integration
 
 ### Input Reception
+
 1. Receive component specifications
 2. Review implementation details
 3. Identify test scenarios
 4. Create test plan
 
 ### Test Development Phase
+
 1. Write unit tests co-located with source (`src/*.test.ts`)
 2. Create integration tests per package
 3. Develop E2E test scenarios for framework packages
 4. Maintain >90% line coverage and >85% branch coverage per package
 
 ### Test Execution Phase
+
 1. Run unit tests
 2. Run integration tests
 3. Run E2E tests
 4. Analyze coverage reports
 
 ### Output Delivery
+
 1. Complete test suite
 2. Coverage reports
 3. Test documentation
@@ -409,6 +420,7 @@ describe('Express Middleware E2E', () => {
 ## Communication Protocol
 
 ### With Core Developer
+
 ```json
 {
   "from": "test-engineer",
@@ -429,6 +441,7 @@ describe('Express Middleware E2E', () => {
 ```
 
 ### With DevOps Engineer
+
 ```json
 {
   "from": "test-engineer",
@@ -437,7 +450,7 @@ describe('Express Middleware E2E', () => {
   "subject": "CI/CD test integration",
   "content": {
     "requirements": {
-      "testEnvironments": ["Node 18", "Node 20"],
+      "testEnvironments": ["Node 22.18", "Node 24", "Node 26"],
       "databaseSetup": "Redis, Firestore emulator, DynamoDB local",
       "coverageReporting": "Upload coverage to coverage service"
     }
@@ -448,18 +461,21 @@ describe('Express Middleware E2E', () => {
 ## Success Metrics
 
 ### Coverage Metrics
+
 - **Line Coverage**: >90%
 - **Branch Coverage**: >85%
 - **Function Coverage**: >90%
 - **Statement Coverage**: >90%
 
 ### Quality Metrics
+
 - **Flaky Tests**: 0%
 - **Test Execution Time**: <2 minutes total
 - **Test Independence**: 100%
 - **Test Maintainability**: High
 
 ### Reliability Metrics
+
 - **Test Pass Rate**: >99%
 - **False Positives**: <1%
 - **False Negatives**: 0%
@@ -468,18 +484,21 @@ describe('Express Middleware E2E', () => {
 ## Continuous Improvement
 
 ### Test Enhancement
+
 - Add more edge case tests
 - Improve test coverage
 - Optimize test execution time
 - Add performance tests
 
 ### Process Improvement
+
 - Automate test generation
 - Improve test data management
 - Enhance test reporting
 - Streamline test maintenance
 
 ### Tool Enhancement
+
 - Adopt new testing tools
 - Improve mocking strategies
 - Enhance test infrastructure

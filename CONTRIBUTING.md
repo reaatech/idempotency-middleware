@@ -21,15 +21,18 @@ Please be respectful and constructive in your interactions. We are committed to 
 
 1. **Fork the repository** on GitHub
 2. **Clone your fork** locally:
+
    ```bash
    git clone https://github.com/reaatech/idempotency-middleware.git
    cd idempotency-middleware
    ```
 3. **Install dependencies**:
+
    ```bash
    pnpm install
    ```
 4. **Set up git hooks** (optional but recommended):
+
    ```bash
    pnpm run prepare
    ```
@@ -38,8 +41,8 @@ Please be respectful and constructive in your interactions. We are committed to 
 
 ### Prerequisites
 
-- Node.js 18 or higher
-- pnpm 8 or higher
+- Node.js 22.18 or higher (CI covers Node.js 22.18, 24, and 26)
+- pnpm 12.29 or higher
 - Git
 
 ### Project Structure
@@ -166,10 +169,10 @@ describe('IdempotencyMiddleware', () => {
     // Arrange
     const storage = createMockStorage();
     const middleware = new IdempotencyMiddleware(storage);
-    
+
     // Act
     const result = await middleware.execute('key', {}, handler);
-    
+
     // Assert
     expect(result).toEqual(expectedValue);
   });
@@ -247,6 +250,7 @@ See [AGENTS.md](./AGENTS.md) for details on the agent system.
 ## Questions?
 
 If you have questions, please:
+
 1. Check existing documentation
 2. Search existing issues
 3. Open a new issue with your question

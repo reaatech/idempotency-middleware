@@ -11,26 +11,26 @@ The idempotency middleware is a **pnpm monorepo** of 6 publishable packages desi
 
 ### Package Map
 
-| Package | Name | Role |
-|---|---|---|
-| `packages/core` | `@reaatech/idempotency-middleware` | Core middleware, types, MemoryAdapter, StorageAdapter interface, utilities, raw handler |
-| `packages/adapter-redis` | `@reaatech/idempotency-middleware-adapter-redis` | Redis storage adapter |
-| `packages/adapter-dynamodb` | `@reaatech/idempotency-middleware-adapter-dynamodb` | DynamoDB storage adapter |
-| `packages/adapter-firestore` | `@reaatech/idempotency-middleware-adapter-firestore` | Firestore storage adapter |
-| `packages/express` | `@reaatech/idempotency-middleware-express` | Express middleware |
-| `packages/koa` | `@reaatech/idempotency-middleware-koa` | Koa middleware |
+| Package                      | Name                                                 | Role                                                                                    |
+| ---------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `packages/core`              | `@reaatech/idempotency-middleware`                   | Core middleware, types, MemoryAdapter, StorageAdapter interface, utilities, raw handler |
+| `packages/adapter-redis`     | `@reaatech/idempotency-middleware-adapter-redis`     | Redis storage adapter                                                                   |
+| `packages/adapter-dynamodb`  | `@reaatech/idempotency-middleware-adapter-dynamodb`  | DynamoDB storage adapter                                                                |
+| `packages/adapter-firestore` | `@reaatech/idempotency-middleware-adapter-firestore` | Firestore storage adapter                                                               |
+| `packages/express`           | `@reaatech/idempotency-middleware-express`           | Express middleware                                                                      |
+| `packages/koa`               | `@reaatech/idempotency-middleware-koa`               | Koa middleware                                                                          |
 
 ### Toolchain
 
-| Concern | Tool |
-|---|---|
-| Package manager | pnpm 10 (workspaces) |
-| Build orchestration | Turborepo 2 |
-| Bundler | tsup 8 (per-package) |
-| Lint & Format | Biome 1.9 |
-| Testing | Vitest 3 (co-located `*.test.ts` per package) |
-| Type checking | `tsc --noEmit -p tsconfig.typecheck.json` |
-| Versioning | Changesets |
+| Concern             | Tool                                                           |
+| ------------------- | -------------------------------------------------------------- |
+| Package manager     | pnpm 12.29 (workspaces)                                        |
+| Build orchestration | Turborepo 2                                                    |
+| Bundler             | tsup 9 (per-package, TS 6 compiler API alias for declarations) |
+| Lint & Format       | Biome 2.6                                                      |
+| Testing             | Vitest 5 (co-located `*.test.ts` per package)                  |
+| Type checking       | `tsc --noEmit -p tsconfig.typecheck.json`                      |
+| Versioning          | Changesets                                                     |
 
 ---
 
@@ -55,6 +55,7 @@ The idempotency middleware is a **pnpm monorepo** of 6 publishable packages desi
 ### 2. Adapter Pattern
 
 All external dependencies (storage, locks) are abstracted behind interfaces, allowing:
+
 - Easy testing with mock adapters
 - Swapping implementations without code changes
 - Supporting multiple backends simultaneously
@@ -211,6 +212,7 @@ Request A (Key: "abc123")          Request B (Key: "abc123")
 ### 1. IdempotencyMiddleware (Core Orchestrator)
 
 **Responsibilities:**
+
 - Extract idempotency key from request
 - Generate cache key (including vary headers)
 - Coordinate lock acquisition and release
@@ -219,13 +221,14 @@ Request A (Key: "abc123")          Request B (Key: "abc123")
 - Handle errors and cleanup
 
 **Key Methods:**
+
 ```typescript
 class IdempotencyMiddleware {
   // Main execution method
   async execute<T, R>(
     key: string,
     context: ExecutionContext,
-    handler: () => Promise<R>
+    handler: () => Promise<R>,
   ): Promise<R>;
 
   // Generate cache key from request
@@ -272,13 +275,14 @@ interface StorageAdapter {
 ```
 
 **Storage Record Structure:**
+
 ```typescript
 interface IdempotencyRecord {
-  response: unknown;           // The actual response body
-  statusCode?: number;         // HTTP status code (framework-specific, optional)
+  response: unknown; // The actual response body
+  statusCode?: number; // HTTP status code (framework-specific, optional)
   headers?: Record<string, string>; // Response headers (framework-specific, optional)
-  createdAt: number;           // Timestamp (ms)
-  ttl: number;                 // Time-to-live (ms)
+  createdAt: number; // Timestamp (ms)
+  ttl: number; // Time-to-live (ms)
 }
 ```
 
@@ -292,6 +296,7 @@ interface IdempotencyRecord {
 ```
 
 **Lock Lifecycle:**
+
 1. **Acquire** - First request acquires lock
 2. **Hold** - Lock held during execution
 3. **Release** - Lock released after caching
@@ -300,6 +305,7 @@ interface IdempotencyRecord {
 ### 4. Cache Key Generation
 
 **Algorithm:**
+
 ```typescript
 function generateCacheKey(options: CacheKeyOptions): string {
   const { idempotencyKey, method, path, bodyHash, varyHeaders } = options;
@@ -321,22 +327,26 @@ function generateCacheKey(options: CacheKeyOptions): string {
 ```
 
 **Why include method and path?**
+
 - Same idempotency key might be used for different endpoints
 - Prevents cache collisions
 - Ensures correct response is returned
 
 **Why include vary headers?**
+
 - Different clients might need different responses
 - Example: `Accept-Language` header affects response content
 - Configurable per middleware instance
 
 **Why include body hash?**
+
 - Same idempotency key with different payloads must produce different cache entries
 - Example: `POST /pay {amount:100}` and `POST /pay {amount:1000}` should not collide
 - Stripe and every battle-tested idempotency implementation includes the request body
 - Can be disabled via `includeBodyInKey: false` if the user intentionally wants key reuse
 
 **Cache Key Size Limits:**
+
 - Raw idempotency keys are validated to `maxKeyLength` (default 256 chars)
 - The final cache key is always a SHA-256 hex string (64 chars), regardless of input size
 - Body is hashed, not embedded directly, so large payloads don't explode key size
@@ -348,40 +358,45 @@ function generateCacheKey(options: CacheKeyOptions): string {
 ### 1. Memory Adapter
 
 **Use Cases:**
+
 - Development and testing
 - Single-instance applications
 - Prototyping
 
 **Implementation:**
+
 ```typescript
 class MemoryAdapter implements StorageAdapter {
-  private cache = new Map<string, {
-    record: IdempotencyRecord;
-    timeout: NodeJS.Timeout;
-  }>();
+  private cache = new Map<
+    string,
+    {
+      record: IdempotencyRecord;
+      timeout: NodeJS.Timeout;
+    }
+  >();
 
   async get(key: string): Promise<IdempotencyRecord | null> {
     const item = this.cache.get(key);
     if (!item) return null;
-    
+
     // Check if expired
     if (Date.now() > item.record.createdAt + item.record.ttl) {
       this.delete(key);
       return null;
     }
-    
+
     return item.record;
   }
 
   async set(key: string, record: IdempotencyRecord): Promise<void> {
     // Clear existing timeout
     this.delete(key);
-    
+
     // Set new timeout for TTL
     const timeout = setTimeout(() => {
       this.delete(key);
     }, record.ttl);
-    
+
     this.cache.set(key, { record, timeout });
   }
 
@@ -396,6 +411,7 @@ class MemoryAdapter implements StorageAdapter {
 ```
 
 **Limitations:**
+
 - Not distributed (single instance only)
 - Memory leaks if TTL not properly managed
 - No persistence across restarts
@@ -403,11 +419,13 @@ class MemoryAdapter implements StorageAdapter {
 ### 2. Redis Adapter
 
 **Use Cases:**
+
 - High-performance distributed systems
 - Existing Redis infrastructure
 - Sub-millisecond latency requirements
 
 **Implementation:**
+
 ```typescript
 class RedisAdapter implements StorageAdapter {
   constructor(private redis: Redis) {}
@@ -415,9 +433,9 @@ class RedisAdapter implements StorageAdapter {
   async get(key: string): Promise<IdempotencyRecord | null> {
     const data = await this.redis.get(key);
     if (!data) return null;
-    
+
     const record = JSON.parse(data);
-    
+
     // Redis handles TTL automatically
     return record;
   }
@@ -434,6 +452,7 @@ class RedisAdapter implements StorageAdapter {
 ```
 
 **Lock Implementation (methods on RedisAdapter):**
+
 ```typescript
 class RedisAdapter implements StorageAdapter {
   // ... storage methods ...
@@ -456,18 +475,16 @@ class RedisAdapter implements StorageAdapter {
     while (Date.now() - startTime < timeout) {
       const exists = await this.redis.exists(lockKey);
       if (!exists) return;
-      await new Promise(resolve => setTimeout(resolve, pollInterval));
+      await new Promise((resolve) => setTimeout(resolve, pollInterval));
     }
 
-    throw new IdempotencyError(
-      IdempotencyErrorCode.LOCK_TIMEOUT,
-      'Lock wait timeout exceeded'
-    );
+    throw new IdempotencyError(IdempotencyErrorCode.LOCK_TIMEOUT, 'Lock wait timeout exceeded');
   }
 }
 ```
 
 **Advantages:**
+
 - Atomic operations (SETNX)
 - Built-in TTL management
 - Pub/Sub for lock notifications (optional)
@@ -476,11 +493,13 @@ class RedisAdapter implements StorageAdapter {
 ### 3. Firestore Adapter
 
 **Use Cases:**
+
 - Google Cloud Platform integration
 - Serverless architectures
 - Automatic scaling requirements
 
 **Implementation:**
+
 ```typescript
 class FirestoreAdapter implements StorageAdapter {
   private collection: CollectionReference;
@@ -492,30 +511,30 @@ class FirestoreAdapter implements StorageAdapter {
   async get(key: string): Promise<IdempotencyRecord | null> {
     const doc = await this.collection.doc(key).get();
     if (!doc.exists) return null;
-    
+
     const data = doc.data()!;
-    
+
     // Check TTL
     if (Date.now() > data.createdAt + data.ttl) {
       await this.delete(key);
       return null;
     }
-    
+
     return {
       response: data.response,
       statusCode: data.statusCode,
       headers: data.headers,
       createdAt: data.createdAt,
-      ttl: data.ttl
+      ttl: data.ttl,
     };
   }
 
   async set(key: string, record: IdempotencyRecord): Promise<void> {
     const expiresAt = new Date(record.createdAt + record.ttl);
-    
+
     await this.collection.doc(key).set({
       ...record,
-      expiresAt // For Firestore TTL feature
+      expiresAt, // For Firestore TTL feature
     });
   }
 
@@ -526,6 +545,7 @@ class FirestoreAdapter implements StorageAdapter {
 ```
 
 **Lock Implementation (methods on FirestoreAdapter):**
+
 ```typescript
 class FirestoreAdapter implements StorageAdapter {
   // ... storage methods ...
@@ -545,7 +565,7 @@ class FirestoreAdapter implements StorageAdapter {
 
         transaction.set(docRef, {
           acquiredAt: Date.now(),
-          expiresAt
+          expiresAt,
         });
       });
 
@@ -569,18 +589,16 @@ class FirestoreAdapter implements StorageAdapter {
     while (Date.now() - startTime < timeout) {
       const doc = await this.collection.doc(lockKey).get();
       if (!doc.exists) return;
-      await new Promise(resolve => setTimeout(resolve, pollInterval));
+      await new Promise((resolve) => setTimeout(resolve, pollInterval));
     }
 
-    throw new IdempotencyError(
-      IdempotencyErrorCode.LOCK_TIMEOUT,
-      'Lock wait timeout exceeded'
-    );
+    throw new IdempotencyError(IdempotencyErrorCode.LOCK_TIMEOUT, 'Lock wait timeout exceeded');
   }
 }
 ```
 
 **Advantages:**
+
 - ACID transactions
 - Automatic TTL with Firestore feature
 - Serverless scaling
@@ -589,11 +607,13 @@ class FirestoreAdapter implements StorageAdapter {
 ### 4. DynamoDB Adapter
 
 **Use Cases:**
+
 - AWS infrastructure
 - High-throughput applications
 - Managed NoSQL database
 
 **Table Schema:**
+
 ```json
 {
   "TableName": "idempotency-cache",
@@ -617,24 +637,25 @@ class FirestoreAdapter implements StorageAdapter {
 ```
 
 **Implementation:**
+
 ```typescript
 class DynamoDBAdapter implements StorageAdapter {
   constructor(
     private dynamodb: DynamoDBClient,
-    private tableName: string = 'idempotency-cache'
+    private tableName: string = 'idempotency-cache',
   ) {}
 
   async get(key: string): Promise<IdempotencyRecord | null> {
     const command = new GetItemCommand({
       TableName: this.tableName,
-      Key: { cacheKey: { S: key } }
+      Key: { cacheKey: { S: key } },
     });
 
     const result = await this.dynamodb.send(command);
     if (!result.Item) return null;
 
     const item = this.unmarshall(result.Item);
-    
+
     // Check TTL
     if (Date.now() > item.createdAt + item.ttl) {
       await this.delete(key);
@@ -652,8 +673,8 @@ class DynamoDBAdapter implements StorageAdapter {
       Item: this.marshall({
         cacheKey: key,
         ...record,
-        expiresAt
-      })
+        expiresAt,
+      }),
     });
 
     await this.dynamodb.send(command);
@@ -662,7 +683,7 @@ class DynamoDBAdapter implements StorageAdapter {
   async delete(key: string): Promise<void> {
     const command = new DeleteItemCommand({
       TableName: this.tableName,
-      Key: { cacheKey: { S: key } }
+      Key: { cacheKey: { S: key } },
     });
 
     await this.dynamodb.send(command);
@@ -671,6 +692,7 @@ class DynamoDBAdapter implements StorageAdapter {
 ```
 
 **Lock Implementation (methods on DynamoDBAdapter):**
+
 ```typescript
 class DynamoDBAdapter implements StorageAdapter {
   // ... storage methods ...
@@ -684,9 +706,9 @@ class DynamoDBAdapter implements StorageAdapter {
       Item: this.marshall({
         cacheKey: lockKey,
         acquiredAt: Date.now(),
-        expiresAt
+        expiresAt,
       }),
-      ConditionExpression: 'attribute_not_exists(cacheKey)'
+      ConditionExpression: 'attribute_not_exists(cacheKey)',
     });
 
     try {
@@ -703,7 +725,7 @@ class DynamoDBAdapter implements StorageAdapter {
   async releaseLock(key: string): Promise<void> {
     const command = new DeleteItemCommand({
       TableName: this.tableName,
-      Key: { cacheKey: { S: `lock:${key}` } }
+      Key: { cacheKey: { S: `lock:${key}` } },
     });
     await this.dynamodb.send(command);
   }
@@ -715,22 +737,20 @@ class DynamoDBAdapter implements StorageAdapter {
     while (Date.now() - startTime < timeout) {
       const command = new GetItemCommand({
         TableName: this.tableName,
-        Key: { cacheKey: { S: lockKey } }
+        Key: { cacheKey: { S: lockKey } },
       });
       const result = await this.dynamodb.send(command);
       if (!result.Item) return;
-      await new Promise(resolve => setTimeout(resolve, pollInterval));
+      await new Promise((resolve) => setTimeout(resolve, pollInterval));
     }
 
-    throw new IdempotencyError(
-      IdempotencyErrorCode.LOCK_TIMEOUT,
-      'Lock wait timeout exceeded'
-    );
+    throw new IdempotencyError(IdempotencyErrorCode.LOCK_TIMEOUT, 'Lock wait timeout exceeded');
   }
 }
 ```
 
 **Advantages:**
+
 - Conditional writes for atomicity
 - Managed TTL
 - High scalability
@@ -743,6 +763,7 @@ class DynamoDBAdapter implements StorageAdapter {
 ### The Problem
 
 When multiple identical requests arrive simultaneously:
+
 1. All check cache → all miss
 2. All execute handler → duplicate work
 3. All store response → race conditions
@@ -783,7 +804,7 @@ async function handleRequest(key: string, handler: () => Promise<Response>) {
       // Return 409 Conflict so the client can retry with a fresh key.
       throw new IdempotencyError(
         IdempotencyErrorCode.CONFLICT,
-        'Idempotency-Key In Use. The original request is still processing or failed. Please retry with a new key.'
+        'Idempotency-Key In Use. The original request is still processing or failed. Please retry with a new key.',
       );
     }
     return cached;
@@ -794,19 +815,26 @@ async function handleRequest(key: string, handler: () => Promise<Response>) {
 ### Lock Timeout Strategy
 
 **Lock TTL:** 30 seconds (configurable)
+
 - Long enough for most operations
 - Short enough to prevent deadlocks
 - Automatically released if process crashes
 
 **Wait Timeout:** 30 seconds (configurable)
+
 - How long concurrent requests wait
 - Should be ≥ expected handler execution time
 - Returns error if timeout exceeded
 
 **Lock Extension (Heartbeat):**
+
 ```typescript
 // For long-running operations
-async function executeWithHeartbeat(storage: StorageAdapter, key: string, handler: () => Promise<void>) {
+async function executeWithHeartbeat(
+  storage: StorageAdapter,
+  key: string,
+  handler: () => Promise<void>,
+) {
   await storage.acquireLock(key, INITIAL_TTL);
 
   const heartbeat = setInterval(() => {
@@ -862,7 +890,7 @@ async function executeWithRecovery(key: string, handler: () => Promise<Response>
       if (!cached) {
         throw new IdempotencyError(
           IdempotencyErrorCode.CONFLICT,
-          'Idempotency-Key In Use. The original request is still processing or failed. Please retry with a new key.'
+          'Idempotency-Key In Use. The original request is still processing or failed. Please retry with a new key.',
         );
       }
       return cached;
@@ -882,12 +910,14 @@ async function executeWithRecovery(key: string, handler: () => Promise<Response>
     // For handler errors, store the error response so retries
     // don't re-execute side effects (e.g., don't re-charge a card)
     if (lockAcquired) {
-      await storage.set(key, {
-        response: error,
-        statusCode: (error as any)?.statusCode ?? 500,
-        createdAt: Date.now(),
-        ttl: LOCK_TTL, // Short TTL for errors
-      }).catch(() => {}); // Best-effort
+      await storage
+        .set(key, {
+          response: error,
+          statusCode: (error as any)?.statusCode ?? 500,
+          createdAt: Date.now(),
+          ttl: LOCK_TTL, // Short TTL for errors
+        })
+        .catch(() => {}); // Best-effort
     }
     throw error;
   } finally {
@@ -918,7 +948,7 @@ const config = {
     // Don't cache transient errors — let retries re-attempt
     if (response.statusCode === 503) return false;
     return true;
-  }
+  },
 };
 ```
 
@@ -928,13 +958,13 @@ const config = {
 function shouldCacheResponse(response: Response): boolean {
   // Don't cache redirects
   if (response.statusCode >= 300 && response.statusCode < 400) return false;
-  
+
   // Don't cache streaming responses
   if (response.body instanceof Readable) return false;
-  
+
   // Don't cache if explicitly marked
   if (response.headers?.['cache-control']?.includes('no-store')) return false;
-  
+
   return true;
 }
 ```
@@ -949,10 +979,10 @@ function shouldCacheResponse(response: Response): boolean {
 interface TTLConfig {
   // Default TTL for all responses
   defaultTTL: number; // 24 hours
-  
+
   // Override TTL based on response
   getTTL?: (response: Response) => number;
-  
+
   // Override TTL based on request
   getTTLFromRequest?: (request: Request) => number;
 }
@@ -961,13 +991,15 @@ interface TTLConfig {
 ### TTL Strategies
 
 **1. Fixed TTL**
+
 ```typescript
 const config = {
-  ttl: 24 * 60 * 60 * 1000 // 24 hours
+  ttl: 24 * 60 * 60 * 1000, // 24 hours
 };
 ```
 
 **2. Response-Based TTL**
+
 ```typescript
 const config = {
   getTTL: (response) => {
@@ -976,11 +1008,12 @@ const config = {
       return 7 * 24 * 60 * 60 * 1000; // 7 days
     }
     return 60 * 60 * 1000; // 1 hour
-  }
+  },
 };
 ```
 
 **3. Cache-Control Header Respect**
+
 ```typescript
 const config = {
   getTTL: (response) => {
@@ -992,26 +1025,30 @@ const config = {
       }
     }
     return DEFAULT_TTL;
-  }
+  },
 };
 ```
 
 ### TTL Implementation per Adapter
 
 **Memory:**
+
 - `setTimeout` for each entry
 - Cleared on delete or expiration
 
 **Redis:**
+
 - `SETEX` command sets TTL atomically
 - Redis automatically deletes expired keys
 
 **Firestore:**
+
 - Store `expiresAt` timestamp
 - Use Firestore TTL feature for automatic deletion
 - Check expiration on read
 
 **DynamoDB:**
+
 - Store `expiresAt` Unix timestamp
 - Enable DynamoDB TTL feature
 - Check expiration on read
@@ -1116,6 +1153,7 @@ try {
 ### 1. Cache Key Generation
 
 **Optimization:** Use fast hashing algorithm
+
 ```typescript
 import { createHash } from 'crypto';
 
@@ -1128,19 +1166,20 @@ function generateCacheKey(components: CacheKeyComponents): string {
 ### 2. Lock Waiting Strategy
 
 **Optimization:** Exponential backoff
+
 ```typescript
 async function waitWithBackoff(key: string, timeout: number) {
   const startTime = Date.now();
   let delay = 10; // Start with 10ms
-  
+
   while (Date.now() - startTime < timeout) {
     const acquired = await storage.acquireLock(key, LOCK_TTL);
     if (acquired) return;
-    
+
     await sleep(delay);
     delay = Math.min(delay * 2, 1000); // Cap at 1 second
   }
-  
+
   throw new Error('Lock timeout');
 }
 ```
@@ -1148,22 +1187,24 @@ async function waitWithBackoff(key: string, timeout: number) {
 ### 3. Storage Optimization
 
 **Redis Pipeline:**
+
 ```typescript
 async function batchGet(keys: string[]): Promise<IdempotencyRecord[]> {
   const pipeline = redis.pipeline();
-  keys.forEach(key => pipeline.get(key));
+  keys.forEach((key) => pipeline.get(key));
   const results = await pipeline.exec();
-  return results.map(r => JSON.parse(r));
+  return results.map((r) => JSON.parse(r));
 }
 ```
 
 ### 4. Memory Usage
 
 **Memory Adapter Limits:**
+
 ```typescript
 class MemoryAdapter implements StorageAdapter {
   private maxEntries = 10000;
-  
+
   async set(key: string, record: IdempotencyRecord) {
     if (this.cache.size >= this.maxEntries) {
       // Remove oldest entry
@@ -1202,17 +1243,17 @@ function validateIdempotencyKey(key: string, maxLength = 256): boolean {
 function sanitizeForCache(response: Response): Response {
   // Remove sensitive headers
   const { authorization, cookie, 'set-cookie': _, ...headers } = response.headers;
-  
+
   // Ensure response is serializable
   try {
     JSON.stringify(response.body);
   } catch {
     throw new IdempotencyError(
       IdempotencyErrorCode.SERIALIZATION_ERROR,
-      'Response body is not serializable'
+      'Response body is not serializable',
     );
   }
-  
+
   return { ...response, headers };
 }
 ```
@@ -1239,16 +1280,16 @@ interface IdempotencyMetrics {
   cacheHits: number;
   cacheMisses: number;
   hitRate: number;
-  
+
   // Lock performance
   lockAcquisitions: number;
   lockTimeouts: number;
   lockWaits: number;
-  
+
   // Storage performance
   storageErrors: number;
   storageLatency: number[];
-  
+
   // Request metrics
   duplicateRequests: number;
   uniqueRequests: number;
@@ -1262,22 +1303,22 @@ const logger = {
   cacheHit: (key: string, latency: number) => {
     console.log(`[Idempotency] Cache hit: ${key} (${latency}ms)`);
   },
-  
+
   cacheMiss: (key: string) => {
     console.log(`[Idempotency] Cache miss: ${key}`);
   },
-  
+
   lockAcquired: (key: string) => {
     console.log(`[Idempotency] Lock acquired: ${key}`);
   },
-  
+
   lockTimeout: (key: string) => {
     console.warn(`[Idempotency] Lock timeout: ${key}`);
   },
-  
+
   storageError: (error: Error, key: string) => {
     console.error(`[Idempotency] Storage error for ${key}:`, error);
-  }
+  },
 };
 ```
 
@@ -1306,10 +1347,10 @@ describe('IdempotencyMiddleware', () => {
   it('should return cached response on cache hit', async () => {
     const storage = new MockStorage();
     storage.get.mockResolvedValue(cachedResponse);
-    
+
     const middleware = new IdempotencyMiddleware(storage);
     const result = await middleware.execute(key, context, handler);
-    
+
     expect(result).toEqual(cachedResponse);
     expect(handler).not.toHaveBeenCalled();
   });
@@ -1317,10 +1358,10 @@ describe('IdempotencyMiddleware', () => {
   it('should execute handler and cache on cache miss', async () => {
     const storage = new MockStorage();
     storage.get.mockResolvedValue(null);
-    
+
     const middleware = new IdempotencyMiddleware(storage);
     await middleware.execute(key, context, handler);
-    
+
     expect(handler).toHaveBeenCalled();
     expect(storage.set).toHaveBeenCalled();
   });
@@ -1334,7 +1375,7 @@ describe('IdempotencyMiddleware', () => {
       }
       return false; // Second request waits
     });
-    
+
     // Test implementation...
   });
 });
@@ -1363,7 +1404,7 @@ describe('Redis Adapter Integration', () => {
       statusCode: 200,
       headers: {},
       createdAt: Date.now(),
-      ttl: 60000
+      ttl: 60000,
     };
 
     await adapter.set('test-key', record);
@@ -1385,11 +1426,11 @@ describe('Express Middleware E2E', () => {
     app = express();
     const adapter = new MemoryAdapter();
     app.use(idempotentExpress(adapter));
-    
+
     app.post('/api/resource', (req, res) => {
       res.json({ id: 1, name: 'Test' });
     });
-    
+
     server = app.listen(3001);
   });
 
@@ -1399,16 +1440,16 @@ describe('Express Middleware E2E', () => {
 
   it('should return same response for duplicate requests', async () => {
     const key = 'unique-key-123';
-    
+
     const [response1, response2] = await Promise.all([
       fetch('http://localhost:3001/api/resource', {
         method: 'POST',
-        headers: { 'Idempotency-Key': key }
+        headers: { 'Idempotency-Key': key },
       }),
       fetch('http://localhost:3001/api/resource', {
         method: 'POST',
-        headers: { 'Idempotency-Key': key }
-      })
+        headers: { 'Idempotency-Key': key },
+      }),
     ]);
 
     const body1 = await response1.json();
@@ -1434,6 +1475,7 @@ This architecture provides a robust, scalable solution for idempotency in distri
 7. **Well Documented** - Per-package READMEs, architecture docs, examples
 
 The implementation addresses all four critical challenges:
+
 - ✅ Concurrent duplicate requests (distributed locks bundled with storage)
 - ✅ Partial failures (automatic lock TTL expiry + double-check pattern)
 - ✅ TTL management (adapter-specific implementations with unified interface)

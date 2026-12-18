@@ -398,6 +398,87 @@ describe('Koa Middleware E2E', () => {
     expect(r2.body.count).toBe(2);
   });
 
+  it('should return a double-checked cached response when lock release fails', async () => {
+    const doubleCheckAdapter = new MemoryAdapter();
+    await doubleCheckAdapter.connect();
+    let getCalls = 0;
+    doubleCheckAdapter.get = async () => {
+      getCalls++;
+      if (getCalls === 1) return null;
+      return {
+        response: { cached: true },
+        statusCode: 200,
+        createdAt: Date.now(),
+        ttl: 60000,
+      };
+    };
+    doubleCheckAdapter.releaseLock = async () => {
+      throw new Error('Release failed');
+    };
+
+    const doubleCheckApp = new Koa();
+    doubleCheckApp.use(bodyParser());
+    doubleCheckApp.use(idempotentKoa(doubleCheckAdapter, { ttl: 60000 }));
+    let downstreamCalls = 0;
+    doubleCheckApp.use(async (ctx: Context) => {
+      downstreamCalls++;
+      ctx.body = { fresh: true };
+    });
+
+    const response = await request(doubleCheckApp.callback())
+      .post('/api/double-check')
+      .set('Idempotency-Key', 'koa-double-check-key')
+      .send({})
+      .expect(200);
+
+    expect(response.body).toEqual({ cached: true });
+    expect(downstreamCalls).toBe(0);
+  });
+
+  it('should preserve the response when normal lock release fails', async () => {
+    const releaseAdapter = new MemoryAdapter();
+    await releaseAdapter.connect();
+    releaseAdapter.releaseLock = async () => {
+      throw new Error('Release failed');
+    };
+
+    const releaseApp = new Koa();
+    releaseApp.use(bodyParser());
+    releaseApp.use(idempotentKoa(releaseAdapter, { ttl: 60000 }));
+    releaseApp.use(async (ctx: Context) => {
+      ctx.body = { ok: true };
+    });
+
+    const response = await request(releaseApp.callback())
+      .post('/api/release-error')
+      .set('Idempotency-Key', 'koa-release-error-key')
+      .send({})
+      .expect(200);
+
+    expect(response.body).toEqual({ ok: true });
+  });
+
+  it('should propagate handler errors when caching the error fails', async () => {
+    const setAdapter = new MemoryAdapter();
+    await setAdapter.connect();
+    setAdapter.set = async () => {
+      throw new Error('Set failed');
+    };
+
+    const setApp = new Koa();
+    setApp.use(bodyParser());
+    setApp.use(idempotentKoa(setAdapter, { ttl: 60000 }));
+    setApp.use(async () => {
+      throw new Error('Downstream failure');
+    });
+
+    await request(setApp.callback())
+      .post('/api/set-error')
+      .set('Idempotency-Key', 'koa-set-error-key')
+      .send({})
+      .expect(500);
+  });
+
   it('should reject keys exceeding maxKeyLength', async () => {
     const longAdapter = new MemoryAdapter();
     await longAdapter.connect();

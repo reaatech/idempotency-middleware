@@ -102,6 +102,12 @@ describe('DynamoDBAdapter', () => {
       expect(acquired).toBe(false);
     });
 
+    it('should propagate unexpected lock acquisition errors', async () => {
+      sendMock.mockRejectedValue(new Error('DynamoDB unavailable'));
+
+      await expect(adapter.acquireLock('lock-key', 30000)).rejects.toThrow('DynamoDB unavailable');
+    });
+
     it('should release lock', async () => {
       sendMock.mockResolvedValue({});
 
@@ -123,6 +129,16 @@ describe('DynamoDBAdapter', () => {
       await adapter.waitForLock('wait-key', 1000, 10);
 
       expect(sendMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('should stop waiting when an existing lock has expired', async () => {
+      sendMock.mockResolvedValue({
+        Item: marshall({ cacheKey: 'lock:expired-key', expiresAt: 0 }),
+      });
+
+      await adapter.waitForLock('expired-key', 1000, 10);
+
+      expect(sendMock).toHaveBeenCalledTimes(1);
     });
 
     it('should timeout waiting for lock', async () => {

@@ -1,29 +1,34 @@
 # DevOps Engineer Agent Skills
 
 ## Role
+
 CI/CD pipeline setup, build configuration, package publishing, and infrastructure automation for the idempotency middleware project.
 
 ## Capabilities
 
 ### 1. Build Configuration
+
 - Configure TypeScript compilation with tsup
 - Set up ESM and CJS dual module support
 - Generate TypeScript declarations
 - Optimize build for production
 
 ### 2. CI/CD Pipeline
+
 - Create GitHub Actions workflows
 - Set up automated testing
 - Configure coverage reporting
 - Implement automated publishing
 
 ### 3. Package Management
+
 - Configure package.json for npm publishing
 - Set up semantic versioning
 - Manage peer dependencies
 - Configure package exports
 
 ### 4. Infrastructure Automation
+
 - Set up development environments
 - Configure testing infrastructure
 - Automate release processes
@@ -32,36 +37,42 @@ CI/CD pipeline setup, build configuration, package publishing, and infrastructur
 ## Tools
 
 ### Build Tools
-- **tsup 8** - Fast TypeScript bundler (per-package: `tsup src/index.ts --format cjs,esm --dts --clean`)
-- **TypeScript 5.8** - Language compiler with strict mode
-- **Biome 1.9** - Code linting and formatting
+
+- **tsup 9** - Fast TypeScript bundler (per-package: `tsup src/index.ts --format cjs,esm --dts --clean`)
+- **TypeScript 7.1** - Language compiler with strict mode (TS 6 compiler API alias for tsup declarations)
+- **Biome 2.6** - Code linting and formatting
 - **Turborepo 2** - Monorepo build orchestration (`turbo run build`)
 
 ### CI/CD Tools
+
 - **GitHub Actions** - CI/CD automation
-- **pnpm 10** - Package manager with workspaces
+- **pnpm 12.29** - Package manager with workspaces
 - **Changesets** - Versioning and CHANGELOG generation
 - **npm** - Package publishing (with provenance)
 
 ### Infrastructure Tools
-- **Node.js 18+** - Runtime environment
+
+- **Node.js 22.18+** - Runtime environment
 - **pnpm workspaces** - Monorepo dependency linking
 
 ## Constraints
 
 ### Build Constraints
-- Must support Node.js 18+
+
+- Must support Node.js 22.18+
 - Must produce ESM and CJS outputs
 - Must generate TypeScript declarations
 - Must minify for production
 
 ### CI/CD Constraints
+
 - Tests must run on all PRs
 - Coverage must be reported
 - Publishing must be automated
 - Releases must be versioned
 
 ### Quality Constraints
+
 - Build must complete in <2 minutes
 - Tests must pass before publishing
 - No security vulnerabilities
@@ -70,18 +81,21 @@ CI/CD pipeline setup, build configuration, package publishing, and infrastructur
 ## Quality Standards
 
 ### Build Quality
+
 - **Speed**: Fast build times
 - **Reliability**: Consistent builds
 - **Size**: Optimized bundle size
 - **Compatibility**: Wide Node.js support
 
 ### CI/CD Quality
+
 - **Speed**: Fast feedback loops
 - **Reliability**: Consistent test results
 - **Coverage**: Comprehensive testing
 - **Security**: Secure publishing
 
 ### Infrastructure Quality
+
 - **Reproducibility**: Consistent environments
 - **Scalability**: Handle growth
 - **Monitoring**: Build health tracking
@@ -110,10 +124,11 @@ pnpm run build   # → turbo run build
 ```
 
 Each package produces:
+
 - `dist/index.js` (ESM)
 - `dist/index.cjs` (CJS)
 - `dist/index.d.ts` / `dist/index.d.cts` (TypeScript declarations)
-```
+````
 
 ### Example 2: GitHub Actions CI Workflow
 
@@ -128,16 +143,16 @@ on:
     branches: [main]
 
 env:
-  NODE_VERSION: 22
+  NODE_VERSION: "26"
 
 jobs:
   install:
     name: Install Dependencies
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
@@ -148,9 +163,9 @@ jobs:
     needs: install
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with: { node-version: ${{ env.NODE_VERSION }}, cache: 'pnpm' }
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm biome format --write . && git diff --exit-code
@@ -160,9 +175,9 @@ jobs:
     needs: install
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with: { node-version: ${{ env.NODE_VERSION }}, cache: 'pnpm' }
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm lint
@@ -172,9 +187,9 @@ jobs:
     needs: install
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with: { node-version: ${{ env.NODE_VERSION }}, cache: 'pnpm' }
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm typecheck
@@ -184,13 +199,13 @@ jobs:
     needs: [lint, typecheck]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with: { node-version: ${{ env.NODE_VERSION }}, cache: 'pnpm' }
       - run: pnpm install --frozen-lockfile --prefer-offline
       - run: pnpm build
-```
+````
 
 ### Example 3: GitHub Actions Release Workflow (Changesets)
 
@@ -208,7 +223,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  NODE_VERSION: 22
+  NODE_VERSION: "26"
 
 jobs:
   release:
@@ -218,33 +233,30 @@ jobs:
       contents: write
       pull-requests: write
       id-token: write
-      packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
-          registry-url: 'https://registry.npmjs.org'
+          cache: "pnpm"
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
 
       - id: changesets
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
-          publish: pnpm release
-          version: pnpm version-packages
-          commit: 'chore(release): version packages'
-          title: 'chore(release): version packages'
+          github-token: ${{ github.token }}
+          publish-script: pnpm release
+          version-script: pnpm version-packages:ci
+          commit-message: "chore(release): version packages"
+          pr-title: "chore(release): version packages"
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_PROVENANCE: 'true'
+          PNPM_CONFIG_PROVENANCE: "true"
 ```
 
 ### Example 4: Per-Package package.json (Monorepo)
@@ -297,12 +309,13 @@ jobs:
     "vitest": "^3.1.1"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.18.0"
   }
 }
 ```
 
 Key monorepo patterns:
+
 - `"directory"` in `repository` tells npm the subdirectory
 - `"workspace:*"` for cross-package dependencies
 - `"publishConfig": { "access": "public" }` required for scoped packages
@@ -312,24 +325,28 @@ Key monorepo patterns:
 ## Workflow Integration
 
 ### Input Reception
+
 1. Receive build requirements
 2. Review package structure
 3. Identify CI/CD needs
 4. Create build and deployment plan
 
 ### Implementation Phase
+
 1. Configure build tools
 2. Set up CI/CD pipelines
 3. Configure package.json
 4. Set up monitoring and alerts
 
 ### Testing Phase
+
 1. Test build process
 2. Test CI/CD pipelines
 3. Test publishing process
 4. Verify package quality
 
 ### Output Delivery
+
 1. Working build configuration
 2. Automated CI/CD pipelines
 3. Published package
@@ -338,6 +355,7 @@ Key monorepo patterns:
 ## Communication Protocol
 
 ### With Core Developer
+
 ```json
 {
   "from": "devops-engineer",
@@ -356,6 +374,7 @@ Key monorepo patterns:
 ```
 
 ### With Test Engineer
+
 ```json
 {
   "from": "devops-engineer",
@@ -376,18 +395,21 @@ Key monorepo patterns:
 ## Success Metrics
 
 ### Build Metrics
+
 - **Build Time**: <2 minutes
 - **Bundle Size**: <100KB gzipped
 - **Type Safety**: 100% declarations generated
-- **Compatibility**: Node.js 18+ support
+- **Compatibility**: Node.js 22.18+ support
 
 ### CI/CD Metrics
+
 - **Pipeline Duration**: <10 minutes total
 - **Test Coverage**: >90%
 - **Build Success Rate**: >99%
 - **Deployment Time**: <5 minutes
 
 ### Quality Metrics
+
 - **Security**: No known vulnerabilities
 - **Stability**: Consistent builds
 - **Documentation**: Complete setup guides
@@ -396,18 +418,21 @@ Key monorepo patterns:
 ## Continuous Improvement
 
 ### Build Optimization
+
 - Reduce build times
 - Optimize bundle size
 - Improve source maps
 - Add build analytics
 
 ### CI/CD Enhancement
+
 - Parallelize test execution
 - Add more test environments
 - Improve error reporting
 - Add performance testing
 
 ### Infrastructure Enhancement
+
 - Add monitoring and alerting
 - Improve resource utilization
 - Add automated backups

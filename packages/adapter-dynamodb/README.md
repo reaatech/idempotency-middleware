@@ -53,37 +53,37 @@ const adapter = new DynamoDBAdapter(client, 'my-table');
 
 #### Constructor
 
-| Param | Type | Default | Description |
-|---|---|---|---|
-| `client` | `DynamoDBClient` | (required) | Configured AWS SDK v3 DynamoDB client |
-| `tableName` | `string` | `"idempotency-cache"` | The DynamoDB table name |
+| Param       | Type             | Default               | Description                           |
+| ----------- | ---------------- | --------------------- | ------------------------------------- |
+| `client`    | `DynamoDBClient` | (required)            | Configured AWS SDK v3 DynamoDB client |
+| `tableName` | `string`         | `"idempotency-cache"` | The DynamoDB table name               |
 
 #### Table Schema
 
 The adapter expects a table with a partition key `cacheKey` (type `String`). Each item stores:
 
-| Attribute | Type | Description |
-|---|---|---|
-| `cacheKey` | `S` | Partition key — the SHA-256 cache key |
-| `response` | (any) | The cached response (serialized) |
-| `createdAt` | `N` | Epoch milliseconds |
-| `ttl` | `N` | TTL in milliseconds |
-| `expiresAt` | `N` | Epoch seconds (`createdAt + ttl`) — compatible with DynamoDB TTL |
+| Attribute   | Type  | Description                                                      |
+| ----------- | ----- | ---------------------------------------------------------------- |
+| `cacheKey`  | `S`   | Partition key — the SHA-256 cache key                            |
+| `response`  | (any) | The cached response (serialized)                                 |
+| `createdAt` | `N`   | Epoch milliseconds                                               |
+| `ttl`       | `N`   | TTL in milliseconds                                              |
+| `expiresAt` | `N`   | Epoch seconds (`createdAt + ttl`) — compatible with DynamoDB TTL |
 
 #### Methods
 
 Implements the full `StorageAdapter` interface:
 
-| Method | DynamoDB Operation | Description |
-|---|---|---|
-| `connect()` | None | No-op (client is connectionless) |
-| `disconnect()` | None | No-op |
-| `get(key)` | `GetItem` with `cacheKey` partition key | Returns `null` if missing or expired |
-| `set(key, record)` | `PutItem` with marshalled data + `expiresAt` | Overwrites existing entries |
-| `delete(key)` | `DeleteItem` with `cacheKey` partition key | Removes the item |
-| `acquireLock(key, ttl)` | `PutItem` with `ConditionExpression` | Returns `true` on success, `false` on `ConditionalCheckFailedException` |
-| `releaseLock(key)` | `DeleteItem` on `lock:<key>` | Removes the lock item |
-| `waitForLock(key, timeout, pollInterval)` | `GetItem` on `lock:<key>` | Polls until lock disappears, expires, or timeout |
+| Method                                    | DynamoDB Operation                           | Description                                                             |
+| ----------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------- |
+| `connect()`                               | None                                         | No-op (client is connectionless)                                        |
+| `disconnect()`                            | None                                         | No-op                                                                   |
+| `get(key)`                                | `GetItem` with `cacheKey` partition key      | Returns `null` if missing or expired                                    |
+| `set(key, record)`                        | `PutItem` with marshalled data + `expiresAt` | Overwrites existing entries                                             |
+| `delete(key)`                             | `DeleteItem` with `cacheKey` partition key   | Removes the item                                                        |
+| `acquireLock(key, ttl)`                   | `PutItem` with `ConditionExpression`         | Returns `true` on success, `false` on `ConditionalCheckFailedException` |
+| `releaseLock(key)`                        | `DeleteItem` on `lock:<key>`                 | Removes the lock item                                                   |
+| `waitForLock(key, timeout, pollInterval)` | `GetItem` on `lock:<key>`                    | Polls until lock disappears, expires, or timeout                        |
 
 ### Locking Design
 
@@ -114,11 +114,7 @@ The adapter requires these DynamoDB actions:
 ```json
 {
   "Effect": "Allow",
-  "Action": [
-    "dynamodb:GetItem",
-    "dynamodb:PutItem",
-    "dynamodb:DeleteItem"
-  ],
+  "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem"],
   "Resource": "arn:aws:dynamodb:*:*:table/idempotency-cache"
 }
 ```

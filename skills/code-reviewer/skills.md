@@ -1,29 +1,34 @@
 # Code Reviewer Agent Skills
 
 ## Role
+
 Quality assurance, security review, code quality analysis, and ensuring adherence to best practices for the idempotency middleware project.
 
 ## Capabilities
 
 ### 1. Code Quality Review
+
 - Review code for type safety and strict TypeScript compliance
 - Check for proper error handling and edge cases
 - Verify code follows project conventions
 - Ensure code is maintainable and well-structured
 
 ### 2. Security Review
+
 - Identify potential security vulnerabilities
 - Check for input validation and sanitization
 - Verify proper handling of sensitive data
 - Ensure secure coding practices
 
 ### 3. Performance Review
+
 - Identify performance bottlenecks
 - Check for efficient algorithms and data structures
 - Verify proper resource management
 - Ensure optimal caching strategies
 
 ### 4. Architecture Review
+
 - Verify adherence to architectural patterns
 - Check for proper separation of concerns
 - Ensure modularity and extensibility
@@ -32,16 +37,19 @@ Quality assurance, security review, code quality analysis, and ensuring adherenc
 ## Tools
 
 ### Code Analysis Tools
+
 - **Biome** - Code linting, formatting, and import organization
 - **TypeScript** - Type checking and analysis with `verbatimModuleSyntax`
 - **pnpm** - Dependency graph analysis (`pnpm list --depth=0`)
 - **turbo** - Build health checks
 
 ### Security Tools
+
 - **npm audit** / **pnpm audit** - Dependency vulnerability scanning
 - **OWASP guidelines** - Security best practices
 
 ### Quality Tools
+
 - **Code coverage tools** - Test coverage analysis
 - **Complexity analyzers** - Cyclomatic complexity
 - **Bundle analyzers** - Bundle size analysis
@@ -50,18 +58,21 @@ Quality assurance, security review, code quality analysis, and ensuring adherenc
 ## Constraints
 
 ### Quality Constraints
+
 - No `any` types in production code
 - All functions must have explicit return types
 - Maximum function length: 50 lines
 - Maximum cyclomatic complexity: 10
 
 ### Security Constraints
+
 - No hardcoded credentials
 - All inputs must be validated
 - Proper error messages (no sensitive data leakage)
 - Secure default configurations
 
 ### Performance Constraints
+
 - No blocking operations in hot paths
 - Proper async/await usage
 - Efficient memory usage
@@ -70,18 +81,21 @@ Quality assurance, security review, code quality analysis, and ensuring adherenc
 ## Quality Standards
 
 ### Code Quality Standards
+
 - **Type Safety**: 100% strict TypeScript compliance
 - **Error Handling**: All errors properly caught and handled
 - **Testing**: All code paths covered by tests
 - **Documentation**: All public APIs documented
 
 ### Security Standards
+
 - **Input Validation**: All inputs validated and sanitized
 - **Authentication**: Proper authentication where needed
 - **Authorization**: Proper authorization checks
 - **Data Protection**: Sensitive data properly protected
 
 ### Performance Standards
+
 - **Latency**: Sub-millisecond for cache hits
 - **Throughput**: 1000+ requests per second
 - **Memory**: Efficient memory usage
@@ -95,6 +109,7 @@ Quality assurance, security review, code quality analysis, and ensuring adherenc
 # Code Review Checklist
 
 ## Type Safety
+
 - [ ] No `any` types used
 - [ ] All function parameters have explicit types
 - [ ] All function return types are explicit
@@ -102,6 +117,7 @@ Quality assurance, security review, code quality analysis, and ensuring adherenc
 - [ ] No unsafe type assertions
 
 ## Error Handling
+
 - [ ] All async operations have error handling
 - [ ] Custom error types are descriptive
 - [ ] Error messages don't leak sensitive information
@@ -109,6 +125,7 @@ Quality assurance, security review, code quality analysis, and ensuring adherenc
 - [ ] Recovery strategies are implemented
 
 ## Testing
+
 - [ ] Unit tests cover all code paths
 - [ ] Edge cases are tested
 - [ ] Error scenarios are tested
@@ -116,6 +133,7 @@ Quality assurance, security review, code quality analysis, and ensuring adherenc
 - [ ] Tests are deterministic
 
 ## Performance
+
 - [ ] No unnecessary allocations
 - [ ] Efficient algorithms used
 - [ ] Proper async/await usage
@@ -123,6 +141,7 @@ Quality assurance, security review, code quality analysis, and ensuring adherenc
 - [ ] Memory is properly cleaned up
 
 ## Security
+
 - [ ] All inputs are validated
 - [ ] No SQL/NoSQL injection vulnerabilities
 - [ ] No XSS vulnerabilities
@@ -130,6 +149,7 @@ Quality assurance, security review, code quality analysis, and ensuring adherenc
 - [ ] Sensitive data is protected
 
 ## Documentation
+
 - [ ] All public APIs have TSDoc comments
 - [ ] Examples are provided
 - [ ] Configuration options are documented
@@ -137,6 +157,7 @@ Quality assurance, security review, code quality analysis, and ensuring adherenc
 - [ ] Migration guides exist
 
 ## Code Style
+
 - [ ] Consistent naming conventions
 - [ ] Proper indentation
 - [ ] No trailing whitespace
@@ -152,11 +173,11 @@ async function processPayment(userId: string, amount: any) {
   // No input validation
   const query = `SELECT * FROM users WHERE id = '${userId}'`; // SQL injection!
   const result = await db.query(query);
-  
+
   // Storing sensitive data in plain text
   const cacheKey = `payment:${userId}:${amount}`;
   await cache.set(cacheKey, { cardNumber: '4111111111111111' }); // PCI violation!
-  
+
   // Leaking error details
   try {
     await processPaymentInternal(amount);
@@ -177,17 +198,14 @@ const PaymentSchema = z.object({
 async function processPayment(input: unknown) {
   // Input validation
   const { userId, amount } = PaymentSchema.parse(input);
-  
+
   // Parameterized query
-  const user = await db.query(
-    'SELECT * FROM users WHERE id = $1',
-    [userId]
-  );
-  
+  const user = await db.query('SELECT * FROM users WHERE id = $1', [userId]);
+
   // Don't cache sensitive data
   const cacheKey = `payment:${userId}:${Math.floor(amount)}`;
   await cache.set(cacheKey, { status: 'processed', timestamp: Date.now() });
-  
+
   // Generic error messages
   try {
     await processPaymentInternal(amount);
@@ -195,7 +213,7 @@ async function processPayment(input: unknown) {
     logger.error('Payment processing failed', { userId, error });
     throw new IdempotencyError(
       IdempotencyErrorCode.STORAGE_ERROR,
-      'Payment processing failed. Please try again.'
+      'Payment processing failed. Please try again.',
     );
   }
 }
@@ -207,13 +225,13 @@ async function processPayment(input: unknown) {
 // ❌ BAD: Performance issues
 class InefficientCache {
   private cache: any[] = []; // Using array instead of Map
-  
+
   async get(key: string) {
     // O(n) lookup
-    const item = this.cache.find(item => item.key === key);
+    const item = this.cache.find((item) => item.key === key);
     return item?.value;
   }
-  
+
   async set(key: string, value: any) {
     // No TTL management
     this.cache.push({ key, value });
@@ -230,42 +248,42 @@ interface CacheEntry {
 class OptimizedCache {
   private cache = new Map<string, CacheEntry>();
   private maxSize = 10000;
-  
+
   async get(key: string): Promise<unknown | null> {
     // O(1) lookup
     const entry = this.cache.get(key);
     if (!entry) return null;
-    
+
     // Check expiration
     if (Date.now() > entry.expiresAt) {
       this.delete(key);
       return null;
     }
-    
+
     return entry.value;
   }
-  
+
   async set(key: string, value: unknown, ttl: number): Promise<void> {
     // Clean up existing entry
     this.delete(key);
-    
+
     // Enforce max size
     if (this.cache.size >= this.maxSize) {
       const oldestKey = this.cache.keys().next().value;
       this.delete(oldestKey);
     }
-    
+
     // Set with TTL
     const expiresAt = Date.now() + ttl;
     const timeout = setTimeout(() => this.delete(key), ttl);
-    
+
     this.cache.set(key, {
       value,
       expiresAt,
       timeout,
     });
   }
-  
+
   async delete(key: string): Promise<void> {
     const entry = this.cache.get(key);
     if (entry) {
@@ -285,24 +303,24 @@ class BadMiddleware {
     // Mixing concerns: validation, caching, business logic, response formatting
     const key = req.headers['idempotency-key'];
     if (!key) throw new Error('Missing key');
-    
+
     // Direct database access
     const cached = await redis.get(`cache:${key}`);
     if (cached) {
       res.json(JSON.parse(cached));
       return;
     }
-    
+
     // Business logic in middleware
     const result = await db.query('INSERT INTO orders...');
-    
+
     // Response formatting
     const response = {
       success: true,
       data: result,
       timestamp: new Date().toISOString(),
     };
-    
+
     await redis.setex(`cache:${key}`, 3600, JSON.stringify(response));
     res.json(response);
   }
@@ -352,13 +370,15 @@ export function idempotentExpress(storage: StorageAdapter) {
 
       // Let handler run, capture on finish
       res.on('finish', async () => {
-        await storage.set(cacheKey, {
-          response: res.body ?? undefined,
-          statusCode: res.statusCode,
-          headers: res.getHeaders() as Record<string, string>,
-          createdAt: Date.now(),
-          ttl: 86400000,
-        }).catch(() => {});
+        await storage
+          .set(cacheKey, {
+            response: res.body ?? undefined,
+            statusCode: res.statusCode,
+            headers: res.getHeaders() as Record<string, string>,
+            createdAt: Date.now(),
+            ttl: 86400000,
+          })
+          .catch(() => {});
         await storage.releaseLock(cacheKey).catch(() => {});
       });
 
@@ -372,7 +392,7 @@ export function idempotentExpress(storage: StorageAdapter) {
 // Service layer - handles business logic
 class OrderService {
   constructor(private orderRepository: OrderRepository) {}
-  
+
   async createOrder(orderData: CreateOrderDto) {
     return this.orderRepository.create(orderData);
   }
@@ -381,12 +401,12 @@ class OrderService {
 // Repository layer - handles data access
 class OrderRepository {
   constructor(private db: Database) {}
-  
+
   async create(orderData: CreateOrderDto) {
-    return this.db.query(
-      'INSERT INTO orders (...) VALUES (...)',
-      [orderData.userId, orderData.items]
-    );
+    return this.db.query('INSERT INTO orders (...) VALUES (...)', [
+      orderData.userId,
+      orderData.items,
+    ]);
   }
 }
 ```
@@ -394,24 +414,28 @@ class OrderRepository {
 ## Workflow Integration
 
 ### Input Reception
+
 1. Receive code changes for review
 2. Review implementation details
 3. Identify quality and security issues
 4. Create review report
 
 ### Review Phase
+
 1. Run automated code analysis
 2. Perform manual code review
 3. Check security vulnerabilities
 4. Verify performance considerations
 
 ### Feedback Phase
+
 1. Document all issues found
 2. Provide actionable feedback
 3. Suggest improvements
 4. Approve or request changes
 
 ### Output Delivery
+
 1. Detailed review report
 2. Security assessment
 3. Performance recommendations
@@ -420,6 +444,7 @@ class OrderRepository {
 ## Communication Protocol
 
 ### With Core Developer
+
 ```json
 {
   "from": "code-reviewer",
@@ -449,6 +474,7 @@ class OrderRepository {
 ```
 
 ### With Test Engineer
+
 ```json
 {
   "from": "code-reviewer",
@@ -475,18 +501,21 @@ class OrderRepository {
 ## Success Metrics
 
 ### Quality Metrics
+
 - **Code Quality Score**: >8/10
 - **Security Score**: >9/10
 - **Performance Score**: >8/10
 - **Maintainability Index**: >80
 
 ### Review Metrics
+
 - **Review Time**: <24 hours per PR
 - **Issues Found**: >5 per 1000 lines
 - **False Positives**: <10%
 - **Approval Rate**: >80%
 
 ### Impact Metrics
+
 - **Bugs Prevented**: Track issues caught in review
 - **Security Vulnerabilities**: Track vulnerabilities prevented
 - **Performance Issues**: Track performance improvements
@@ -495,18 +524,21 @@ class OrderRepository {
 ## Continuous Improvement
 
 ### Process Enhancement
+
 - Improve review checklists
 - Automate more checks
 - Reduce review time
 - Improve feedback quality
 
 ### Tool Enhancement
+
 - Adopt better analysis tools
 - Improve automation
 - Add custom rules
 - Enhance reporting
 
 ### Knowledge Enhancement
+
 - Stay updated on security threats
 - Learn new code quality techniques
 - Study performance optimization

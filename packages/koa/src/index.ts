@@ -150,21 +150,23 @@ export function idempotentKoa(
         await next();
 
         const responseBody = ctx.body;
-        if (shouldCache(responseBody)) {
+        const headers = normalizeHeaders(ctx.response.headers);
+        if (shouldCache(responseBody, { statusCode: ctx.status, headers })) {
           await storage.set(cacheKey, {
             response: serializeResponse(responseBody),
             statusCode: ctx.status,
-            headers: normalizeHeaders(ctx.response.headers),
+            headers,
             createdAt: Date.now(),
             ttl,
           });
         }
       } catch (error) {
-        if (shouldCache(error)) {
+        const statusCode = (error as { status?: number }).status ?? 500;
+        if (shouldCache(error, { statusCode })) {
           await storage
             .set(cacheKey, {
               response: serializeResponse(error),
-              statusCode: (error as { status?: number }).status ?? 500,
+              statusCode,
               createdAt: Date.now(),
               ttl: Math.min(lockTtl, ttl),
             })

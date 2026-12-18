@@ -72,25 +72,27 @@ curl -XPOST http://localhost:3000/charges \
 ```typescript
 import { idempotentKoa } from '@reaatech/idempotency-middleware-koa';
 
-app.use(idempotentKoa(adapter, {
-  ttl: 60_000,
-  methods: ['POST'],
-}));
+app.use(
+  idempotentKoa(adapter, {
+    ttl: 60_000,
+    methods: ['POST'],
+  }),
+);
 ```
 
 #### Parameters
 
-| Param | Type | Description |
-|---|---|---|
-| `storage` | `StorageAdapter` | The storage adapter to use (from `@reaatech/idempotency-middleware` or any adapter package) |
-| `config` | `KoaIdempotencyConfig` | Configuration options (see below) |
+| Param     | Type                   | Description                                                                                 |
+| --------- | ---------------------- | ------------------------------------------------------------------------------------------- |
+| `storage` | `StorageAdapter`       | The storage adapter to use (from `@reaatech/idempotency-middleware` or any adapter package) |
+| `config`  | `KoaIdempotencyConfig` | Configuration options (see below)                                                           |
 
 #### `KoaIdempotencyConfig`
 
 Extends `IdempotencyConfig` with one additional option:
 
-| Property | Type | Description |
-|---|---|---|
+| Property       | Type                                            | Description                           |
+| -------------- | ----------------------------------------------- | ------------------------------------- |
 | `errorHandler` | `(ctx: Context, err: IdempotencyError) => void` | Custom handler for idempotency errors |
 
 All options from [`IdempotencyConfig`](https://www.npmjs.com/package/@reaatech/idempotency-middleware#idempotencyconfig) are also supported: `headerName`, `ttl`, `methods`, `getKey`, `shouldCache`, `varyHeaders`, `includeBodyInKey`, `maxKeyLength`, `lockTimeout`, `lockTtl`, `lockPollInterval`.
@@ -124,44 +126,54 @@ Headers `content-length` and `transfer-encoding` are skipped during replay since
 ### Custom Error Handling
 
 ```typescript
-app.use(idempotentKoa(adapter, {
-  ttl: 60_000,
-  errorHandler: (ctx, err) => {
-    ctx.status = err.getStatusCode();
-    ctx.body = {
-      error: err.message,
-      code: err.code,
-      recoverable: err.isRecoverable(),
-    };
-  },
-}));
+app.use(
+  idempotentKoa(adapter, {
+    ttl: 60_000,
+    errorHandler: (ctx, err) => {
+      ctx.status = err.getStatusCode();
+      ctx.body = {
+        error: err.message,
+        code: err.code,
+        recoverable: err.isRecoverable(),
+      };
+    },
+  }),
+);
 ```
 
 ### Custom Key Extraction
 
 ```typescript
-app.use(idempotentKoa(adapter, {
-  getKey: (ctx) => ctx.get('X-Custom-Key') || undefined,
-}));
+app.use(
+  idempotentKoa(adapter, {
+    getKey: (ctx) => ctx.get('X-Custom-Key') || undefined,
+  }),
+);
 ```
 
 ### Selective Caching
 
 ```typescript
-app.use(idempotentKoa(adapter, {
-  shouldCache: (body) => {
-    if (body && typeof body === 'object' && 'skipCache' in body) return false;
-    return true;
-  },
-}));
+app.use(
+  idempotentKoa(adapter, {
+    shouldCache: (body, context) => {
+      // Framework adapters provide optional status/header metadata.
+      if ((context?.statusCode ?? 200) >= 500) return false;
+      if (body && typeof body === 'object' && 'skipCache' in body) return false;
+      return true;
+    },
+  }),
+);
 ```
 
 ### Excluding Body from Cache Key
 
 ```typescript
-app.use(idempotentKoa(adapter, {
-  includeBodyInKey: false,
-}));
+app.use(
+  idempotentKoa(adapter, {
+    includeBodyInKey: false,
+  }),
+);
 // Same idempotency key, different request bodies → same cache key → same cached response
 ```
 

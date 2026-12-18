@@ -187,6 +187,15 @@ describe('idempotentHandler', () => {
     expect(callCount).toBe(1);
   });
 
+  it('should preserve the handler result when lock release fails', async () => {
+    adapter.releaseLock = async () => {
+      throw new Error('Release failed');
+    };
+    const wrapped = idempotentHandler(adapter, async () => 'result');
+
+    await expect(wrapped('input', 'release-error-key')).resolves.toBe('result');
+  });
+
   it('should accept custom context', async () => {
     const handler = async (_input: string, context: { method: string }) => context.method;
     const wrapped = idempotentHandler(adapter, handler);

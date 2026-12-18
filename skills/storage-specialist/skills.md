@@ -1,29 +1,34 @@
 # Storage Specialist Agent Skills
 
 ## Role
+
 Storage adapter implementations for Redis, Firestore, DynamoDB, and in-memory storage systems.
 
 ## Capabilities
 
 ### 1. Storage Adapter Implementation
+
 - Implement `StorageAdapter` interface for various backends
 - Handle connection management and lifecycle
 - Implement TTL management per storage system
 - Ensure atomic operations for concurrent access
 
 ### 2. Database-Specific Expertise
+
 - **Redis**: SETEX, SETNX, pipelines, pub/sub
 - **Firestore**: Transactions, TTL feature, document operations
 - **DynamoDB**: Conditional writes, TTL attribute, batch operations
 - **In-Memory**: Map-based storage, setTimeout for TTL
 
 ### 3. Data Serialization
+
 - JSON serialization/deserialization
 - Handle circular references
 - Preserve data types across serialization
 - Optimize payload size
 
 ### 4. Error Handling & Recovery
+
 - Connection failure handling
 - Retry logic with exponential backoff
 - Graceful degradation
@@ -32,12 +37,14 @@ Storage adapter implementations for Redis, Firestore, DynamoDB, and in-memory st
 ## Tools
 
 ### Storage Clients
+
 - **ioredis** - Redis client with clustering support
 - **@google-cloud/firestore** - Firestore client
 - **@aws-sdk/client-dynamodb** - DynamoDB client
 - **@aws-sdk/lib-dynamodb** - DynamoDB document client
 
 ### Testing Tools
+
 - **Testcontainers** - For integration testing with real databases
 - **Mock implementations** - For unit testing
 - **Memory adapter** - For fast testing without external dependencies
@@ -45,19 +52,22 @@ Storage adapter implementations for Redis, Firestore, DynamoDB, and in-memory st
 ## Constraints
 
 ### Performance Constraints
+
 - **Redis**: <2ms for get/set operations
 - **Firestore**: <50ms for get/set operations
 - **DynamoDB**: <50ms for get/set operations
 - **Memory**: <1ms for get/set operations
 
 ### Reliability Constraints
+
 - Automatic reconnection on connection loss
 - Idempotent delete operations
 - Atomic set operations
 - Proper cleanup on disconnect
 
 ### Compatibility Constraints
-- Support for Node.js 18+
+
+- Support for Node.js 22.18+
 - ESM and CJS module compatibility
 - Graceful handling of missing optional dependencies
 - Version-agnostic database client usage
@@ -65,18 +75,21 @@ Storage adapter implementations for Redis, Firestore, DynamoDB, and in-memory st
 ## Quality Standards
 
 ### Code Quality
+
 - **Type Safety**: Full TypeScript strict mode
 - **Error Handling**: All database errors caught and wrapped
 - **Resource Management**: Proper connection cleanup
 - **Logging**: Comprehensive operation logging
 
 ### Performance Quality
+
 - **Connection Pooling**: Efficient connection reuse
 - **Batch Operations**: Support for bulk operations where applicable
 - **Caching**: Client-side caching where appropriate
 - **Monitoring**: Built-in metrics collection
 
 ### Security Quality
+
 - **Input Validation**: All keys validated before use
 - **Injection Prevention**: Parameterized queries
 - **Credential Management**: Environment variable support
@@ -193,7 +206,7 @@ export class MemoryAdapter implements StorageAdapter {
 
     while (Date.now() - startTime < timeout) {
       if (!this.locks.has(lockKey)) return;
-      await new Promise(resolve => setTimeout(resolve, pollInterval));
+      await new Promise((resolve) => setTimeout(resolve, pollInterval));
     }
 
     throw new Error('Lock wait timeout exceeded');
@@ -278,7 +291,7 @@ export class RedisAdapter implements StorageAdapter {
     while (Date.now() - startTime < timeout) {
       const exists = await this.client.exists(lockKey);
       if (!exists) return;
-      await new Promise(resolve => setTimeout(resolve, pollInterval));
+      await new Promise((resolve) => setTimeout(resolve, pollInterval));
     }
 
     throw new Error('Lock wait timeout exceeded');
@@ -362,7 +375,7 @@ export class FirestoreAdapter implements StorageAdapter {
 
         transaction.set(docRef, {
           acquiredAt: Date.now(),
-          expiresAt
+          expiresAt,
         });
       });
 
@@ -386,7 +399,7 @@ export class FirestoreAdapter implements StorageAdapter {
     while (Date.now() - startTime < timeout) {
       const doc = await this.collection.doc(lockKey).get();
       if (!doc.exists) return;
-      await new Promise(resolve => setTimeout(resolve, pollInterval));
+      await new Promise((resolve) => setTimeout(resolve, pollInterval));
     }
 
     throw new Error('Lock wait timeout exceeded');
@@ -482,9 +495,9 @@ export class DynamoDBAdapter implements StorageAdapter {
       Item: marshall({
         cacheKey: lockKey,
         acquiredAt: Date.now(),
-        expiresAt
+        expiresAt,
       }),
-      ConditionExpression: 'attribute_not_exists(cacheKey)'
+      ConditionExpression: 'attribute_not_exists(cacheKey)',
     });
 
     try {
@@ -501,7 +514,7 @@ export class DynamoDBAdapter implements StorageAdapter {
   async releaseLock(key: string): Promise<void> {
     const command = new DeleteItemCommand({
       TableName: this.tableName,
-      Key: { cacheKey: { S: `lock:${key}` } }
+      Key: { cacheKey: { S: `lock:${key}` } },
     });
     await this.client.send(command);
   }
@@ -513,11 +526,11 @@ export class DynamoDBAdapter implements StorageAdapter {
     while (Date.now() - startTime < timeout) {
       const command = new GetItemCommand({
         TableName: this.tableName,
-        Key: { cacheKey: { S: lockKey } }
+        Key: { cacheKey: { S: lockKey } },
       });
       const result = await this.client.send(command);
       if (!result.Item) return;
-      await new Promise(resolve => setTimeout(resolve, pollInterval));
+      await new Promise((resolve) => setTimeout(resolve, pollInterval));
     }
 
     throw new Error('Lock wait timeout exceeded');
@@ -528,12 +541,14 @@ export class DynamoDBAdapter implements StorageAdapter {
 ## Workflow Integration
 
 ### Input Reception
+
 1. Receive storage adapter requirements from Architect
 2. Review interface specifications
 3. Identify storage-specific optimizations
 4. Create implementation plan per adapter
 
 ### Implementation Phase
+
 1. Implement in `packages/adapter-{redis,dynamodb,firestore}/src/index.ts`
 2. Set up database client connections
 3. Implement StorageAdapter interface
@@ -543,6 +558,7 @@ export class DynamoDBAdapter implements StorageAdapter {
 7. Add comprehensive logging
 
 ### Testing Phase
+
 1. Write unit tests with mock implementations
 2. Set up integration tests with real databases
 3. Test TTL expiration behavior
@@ -550,6 +566,7 @@ export class DynamoDBAdapter implements StorageAdapter {
 5. Measure performance metrics
 
 ### Output Delivery
+
 1. Complete adapter implementations
 2. Integration test suite
 3. Performance benchmarks
@@ -558,6 +575,7 @@ export class DynamoDBAdapter implements StorageAdapter {
 ## Communication Protocol
 
 ### With Architect
+
 ```json
 {
   "from": "storage-specialist",
@@ -582,6 +600,7 @@ export class DynamoDBAdapter implements StorageAdapter {
 ```
 
 ### With Core Developer
+
 ```json
 {
   "from": "storage-specialist",
@@ -592,11 +611,7 @@ export class DynamoDBAdapter implements StorageAdapter {
     "requirements": {
       "mockStorage": "Required for unit tests",
       "testAdapters": "All adapters must pass integration tests",
-      "errorScenarios": [
-        "Connection failure",
-        "Timeout",
-        "Data corruption"
-      ]
+      "errorScenarios": ["Connection failure", "Timeout", "Data corruption"]
     }
   }
 }
@@ -605,12 +620,14 @@ export class DynamoDBAdapter implements StorageAdapter {
 ## Success Metrics
 
 ### Implementation Metrics
+
 - **Adapter Count**: 4 adapters (Memory, Redis, Firestore, DynamoDB)
 - **Test Coverage**: >95% line coverage per adapter
 - **Performance**: Meet latency targets for each adapter
 - **Reliability**: 99.9% success rate in production
 
 ### Quality Metrics
+
 - **Type Safety**: 100% TypeScript strict mode
 - **Error Handling**: All database errors properly caught
 - **Resource Management**: No memory leaks or connection leaks
@@ -619,18 +636,21 @@ export class DynamoDBAdapter implements StorageAdapter {
 ## Continuous Improvement
 
 ### Performance Optimization
+
 - Benchmark each adapter regularly
 - Optimize hot paths
 - Implement connection pooling where applicable
 - Add client-side caching for frequently accessed data
 
 ### Reliability Enhancement
+
 - Add circuit breaker patterns
 - Implement retry logic with backoff
 - Add health check endpoints
 - Monitor error rates and latency
 
 ### Feature Enhancement
+
 - Add batch operations support
 - Implement distributed locking
 - Add metrics and observability

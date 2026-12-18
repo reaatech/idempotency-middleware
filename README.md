@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/reaatech/idempotency-middleware/actions/workflows/ci.yml/badge.svg)](https://github.com/reaatech/idempotency-middleware/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7.1-blue)](https://www.typescriptlang.org/)
 
 > Framework-agnostic idempotency middleware for TypeScript. Make `POST`, `PUT`, and `PATCH` requests safe to retry — duplicate requests with the same `Idempotency-Key` header return the cached original response without re-executing side effects.
 
@@ -17,7 +17,7 @@ This monorepo provides a core middleware library, storage adapters for Redis/Dyn
 - **Body-aware cache keys** — SHA-256 body hashes differentiate requests with the same key but different payloads
 - **Vary header support** — include select request headers in cache keys for content negotiation
 - **Zero-config core** — `MemoryAdapter` requires no dependencies and works immediately after `connect()`
-- **Dual ESM/CJS output** — works with `import` and `require`, targets Node.js 18+
+- **Dual ESM/CJS output** — works with `import` and `require`, targets Node.js 22.18+
 
 ## Installation
 
@@ -40,6 +40,10 @@ npm install @reaatech/idempotency-middleware-adapter-redis ioredis
 npm install @reaatech/idempotency-middleware-adapter-dynamodb @aws-sdk/client-dynamodb @aws-sdk/util-dynamodb
 npm install @reaatech/idempotency-middleware-adapter-firestore @google-cloud/firestore
 ```
+
+### Version 2 runtime requirements
+
+Version 2 packages require Node.js 22.18 or later. The Redis adapter upgrades to ioredis 6, and the Firestore adapter upgrades to `@google-cloud/firestore` 9. Express 4/5 and Koa 2/3 peer support remains available. Applications on older Node.js versions should remain on the corresponding 1.x package.
 
 ### Contributing
 
@@ -118,11 +122,9 @@ import { idempotentHandler, MemoryAdapter } from '@reaatech/idempotency-middlewa
 const storage = new MemoryAdapter();
 await storage.connect();
 
-const handler = idempotentHandler(
-  storage,
-  async (event) => ({ processed: true }),
-  { ttl: 3_600_000 },
-);
+const handler = idempotentHandler(storage, async (event) => ({ processed: true }), {
+  ttl: 3_600_000,
+});
 
 // Call with input, idempotency key, and optional context
 const result = await handler(payload, 'unique-key-abc', {
@@ -135,14 +137,14 @@ See the [`examples/`](./examples/) directory for complete working samples.
 
 ## Packages
 
-| Package | Description |
-|---|---|
-| [`@reaatech/idempotency-middleware`](./packages/core) | Core middleware, `MemoryAdapter`, `StorageAdapter` interface, utilities |
-| [`@reaatech/idempotency-middleware-express`](./packages/express) | Express middleware adapter |
-| [`@reaatech/idempotency-middleware-koa`](./packages/koa) | Koa middleware adapter |
-| [`@reaatech/idempotency-middleware-adapter-redis`](./packages/adapter-redis) | Redis storage adapter (ioredis) |
-| [`@reaatech/idempotency-middleware-adapter-dynamodb`](./packages/adapter-dynamodb) | DynamoDB storage adapter (AWS SDK v3) |
-| [`@reaatech/idempotency-middleware-adapter-firestore`](./packages/adapter-firestore) | Firestore storage adapter (GCP Firestore) |
+| Package                                                                              | Description                                                             |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| [`@reaatech/idempotency-middleware`](./packages/core)                                | Core middleware, `MemoryAdapter`, `StorageAdapter` interface, utilities |
+| [`@reaatech/idempotency-middleware-express`](./packages/express)                     | Express middleware adapter                                              |
+| [`@reaatech/idempotency-middleware-koa`](./packages/koa)                             | Koa middleware adapter                                                  |
+| [`@reaatech/idempotency-middleware-adapter-redis`](./packages/adapter-redis)         | Redis storage adapter (ioredis)                                         |
+| [`@reaatech/idempotency-middleware-adapter-dynamodb`](./packages/adapter-dynamodb)   | DynamoDB storage adapter (AWS SDK v3)                                   |
+| [`@reaatech/idempotency-middleware-adapter-firestore`](./packages/adapter-firestore) | Firestore storage adapter (GCP Firestore)                               |
 
 ## How It Works
 
@@ -177,7 +179,7 @@ Client sends POST /charges with Idempotency-Key: abc-123
 
 ## Configuration
 
-All configuration flows through `IdempotencyConfig`:
+All configuration flows through `IdempotencyConfig`. Durations are expressed in milliseconds, including `ttl`, `lockTimeout`, `lockTtl`, and `lockPollInterval`.
 
 ```typescript
 {
@@ -191,7 +193,7 @@ All configuration flows through `IdempotencyConfig`:
   lockPollInterval: 100,           // Lock check interval (ms)
   varyHeaders: [],                 // Headers to include in cache key
   getKey: (req) => string,         // Custom key extraction function
-  shouldCache: (res) => boolean,   // Filter which responses to cache
+  shouldCache: (res, context?) => boolean, // Filter by body or framework status/headers
 }
 ```
 
@@ -199,26 +201,26 @@ All configuration flows through `IdempotencyConfig`:
 
 All idempotency errors use the typed `IdempotencyError` class with structured error codes:
 
-| Code | HTTP Status | Description |
-|---|---|---|
-| `KEY_REQUIRED` | 400 | Missing or empty idempotency key |
-| `LOCK_TIMEOUT` | 409 | Lock acquisition/wait exceeded timeout |
-| `CONFLICT` | 409 | Lock holder crashed without storing a response |
-| `STORAGE_ERROR` | 503 | Storage operation failed |
-| `SERIALIZATION_ERROR` | 500 | Response serialization failed |
-| `INVALID_CONFIG` | 500 | Misconfigured middleware |
-| `NOT_CONNECTED` | 500 | Adapter used before `connect()` |
+| Code                  | HTTP Status | Description                                    |
+| --------------------- | ----------- | ---------------------------------------------- |
+| `KEY_REQUIRED`        | 400         | Missing or empty idempotency key               |
+| `LOCK_TIMEOUT`        | 409         | Lock acquisition/wait exceeded timeout         |
+| `CONFLICT`            | 409         | Lock holder crashed without storing a response |
+| `STORAGE_ERROR`       | 503         | Storage operation failed                       |
+| `SERIALIZATION_ERROR` | 500         | Response serialization failed                  |
+| `INVALID_CONFIG`      | 500         | Misconfigured middleware                       |
+| `NOT_CONNECTED`       | 500         | Adapter used before `connect()`                |
 
 Both the Express and Koa adapters support custom error handlers via the `errorHandler` config option.
 
 ## Choosing a Storage Adapter
 
-| Adapter | Use Case |
-|---|---|
-| `MemoryAdapter` | Development, testing, single-process apps |
-| `RedisAdapter` | Multi-process deployments, low-latency distributed locking |
-| `DynamoDBAdapter` | Serverless (Lambda), AWS-native deployments |
-| `FirestoreAdapter` | GCP-native deployments, strong consistency |
+| Adapter            | Use Case                                                   |
+| ------------------ | ---------------------------------------------------------- |
+| `MemoryAdapter`    | Development, testing, single-process apps                  |
+| `RedisAdapter`     | Multi-process deployments, low-latency distributed locking |
+| `DynamoDBAdapter`  | Serverless (Lambda), AWS-native deployments                |
+| `FirestoreAdapter` | GCP-native deployments, strong consistency                 |
 
 All adapters implement the same `StorageAdapter` interface — swap them without changing application code.
 
@@ -227,7 +229,6 @@ All adapters implement the same `StorageAdapter` interface — swap them without
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) — System design, package relationships, and data flows
 - [`AGENTS.md`](./AGENTS.md) — Coding conventions and development guidelines
 - [`CONTRIBUTING.md`](./CONTRIBUTING.md) — Contribution workflow and release process
-
 
 ## License
 
