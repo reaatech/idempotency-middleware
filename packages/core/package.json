@@ -1,6 +1,6 @@
 {
   "name": "@reaatech/idempotency-middleware",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Framework-agnostic idempotency cache middleware for TypeScript applications",
   "license": "MIT",
   "author": "Rick Somers <rick@reaatech.com> (https://reaatech.com)",
