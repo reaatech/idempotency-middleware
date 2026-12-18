@@ -286,7 +286,9 @@ The "Version Packages" PR:
 - Generates per-package CHANGELOG entries
 - Updates inter-package `workspace:*` dependency ranges
 
-Merging the Version Packages PR triggers `changeset publish` which publishes all changed packages to npm.
+After the Version Packages PR is merged, a maintainer runs the manual **Release** workflow to publish changed packages to npm. A successful npm publication then calls the reusable **GitHub Packages** workflow with exactly the newly published package/version list. The mirror has only `contents: read` and `packages: write` and uses an isolated `GITHUB_TOKEN` npm configuration for `npm.pkg.github.com`.
+
+The **GitHub Packages** workflow also supports idempotent manual backfills. An empty package list selects all current public `packages/*` manifests; private and example packages are excluded. It verifies matching remote `<package>@<version>` tags and npm versions, tests and builds tagged commits, skips existing mirror versions, and never republishes to npm. See `CONTRIBUTING.md` for dry-run and targeted backfill commands.
 
 ## Configuration
 

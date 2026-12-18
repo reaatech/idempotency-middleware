@@ -259,6 +259,8 @@ jobs:
           PNPM_CONFIG_PROVENANCE: "true"
 ```
 
+After npm publication, invoke `.github/workflows/github-packages.yml` with Changesets' published-package output. The reusable mirror and its manual backfill path verify remote tags and npm versions, exclude private packages, skip existing GitHub Packages versions, and use an isolated job-scoped `GITHUB_TOKEN` for `npm.pkg.github.com`. Use `dry_run=true` to rehearse without publishing either registry.
+
 ### Example 4: Per-Package package.json (Monorepo)
 
 ```json
