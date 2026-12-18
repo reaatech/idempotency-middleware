@@ -242,6 +242,12 @@ describe('Express Middleware E2E', () => {
 
     failApp.use(idempotentExpress(failAdapter, { ttl: 60000 }));
 
+    let releaseCalls = 0;
+    failAdapter.releaseLock = async () => {
+      releaseCalls++;
+      throw new Error('Release failed');
+    };
+
     failApp.post('/api/test', (_req, res) => {
       res.json({ ok: true });
     });
@@ -255,6 +261,7 @@ describe('Express Middleware E2E', () => {
     expect(response.body).toEqual({ ok: true });
 
     await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(releaseCalls).toBe(1);
   });
 
   it('should handle res.end() without body capture', async () => {
@@ -264,8 +271,10 @@ describe('Express Middleware E2E', () => {
     endApp.use(express.json());
     endApp.use(idempotentExpress(endAdapter, { ttl: 60000 }));
 
+    let endCalls = 0;
     endApp.post('/api/end', (_req, res) => {
-      res.status(204).end();
+      endCalls++;
+      res.status(204).set('X-Handler-Calls', String(endCalls)).end();
     });
 
     const response1 = await request(endApp)
@@ -282,6 +291,8 @@ describe('Express Middleware E2E', () => {
 
     expect(response1.status).toBe(204);
     expect(response2.status).toBe(204);
+    expect(response2.headers['x-handler-calls']).toBe('1');
+    expect(endCalls).toBe(1);
   });
 
   it('should handle res.send() directly', async () => {
@@ -291,8 +302,10 @@ describe('Express Middleware E2E', () => {
     sendApp.use(express.json());
     sendApp.use(idempotentExpress(sendAdapter, { ttl: 60000 }));
 
+    let sendCalls = 0;
     sendApp.post('/api/send', (_req, res) => {
-      res.status(200).send({ sent: true });
+      sendCalls++;
+      res.status(200).send({ sent: true, sendCalls });
     });
 
     const response1 = await request(sendApp)
@@ -307,8 +320,9 @@ describe('Express Middleware E2E', () => {
       .send({})
       .expect(200);
 
-    expect(response1.body).toEqual({ sent: true });
-    expect(response2.body).toEqual({ sent: true });
+    expect(response1.body).toEqual({ sent: true, sendCalls: 1 });
+    expect(response2.body).toEqual({ sent: true, sendCalls: 1 });
+    expect(sendCalls).toBe(1);
   });
 
   it('should return cached response after waiting for lock', async () => {
@@ -419,6 +433,139 @@ describe('Express Middleware E2E', () => {
     expect(r2.body.count).toBe(2);
   });
 
+  it('should provide response metadata to shouldCache and retry eligible failures', async () => {
+    const retryAdapter = new MemoryAdapter();
+    await retryAdapter.connect();
+
+    let markReleased!: () => void;
+    const released = new Promise<void>((resolve) => {
+      markReleased = resolve;
+    });
+    const originalRelease = retryAdapter.releaseLock.bind(retryAdapter);
+    retryAdapter.releaseLock = async (key: string) => {
+      await originalRelease(key);
+      markReleased();
+    };
+
+    let markStored!: () => void;
+    const stored = new Promise<void>((resolve) => {
+      markStored = resolve;
+    });
+    const originalSet = retryAdapter.set.bind(retryAdapter);
+    retryAdapter.set = async (key, record) => {
+      await originalSet(key, record);
+      markStored();
+    };
+
+    const observedStatuses: Array<number | undefined> = [];
+    const retryApp = express();
+    retryApp.use(express.json());
+    retryApp.use(
+      idempotentExpress(retryAdapter, {
+        ttl: 60000,
+        shouldCache: (_body, context) => {
+          observedStatuses.push(context?.statusCode);
+          expect(context?.headers?.['content-type']).toContain('application/json');
+          return (context?.statusCode ?? 200) < 500;
+        },
+      }),
+    );
+
+    let calls = 0;
+    retryApp.post('/api/retry', (_req, res) => {
+      calls++;
+      if (calls === 1) {
+        res.status(503).json({ error: 'Try again' });
+        return;
+      }
+      res.status(201).json({ calls });
+    });
+
+    await request(retryApp)
+      .post('/api/retry')
+      .set('Idempotency-Key', 'retry-key')
+      .send({})
+      .expect(503);
+    await released;
+
+    await request(retryApp)
+      .post('/api/retry')
+      .set('Idempotency-Key', 'retry-key')
+      .send({})
+      .expect(201);
+    await stored;
+    const replay = await request(retryApp)
+      .post('/api/retry')
+      .set('Idempotency-Key', 'retry-key')
+      .send({})
+      .expect(201);
+
+    expect(replay.body).toEqual({ calls: 2 });
+    expect(calls).toBe(2);
+    expect(observedStatuses).toEqual([503, 201]);
+  });
+
+  it('should isolate different payloads that reuse an idempotency key', async () => {
+    const payloadAdapter = new MemoryAdapter();
+    await payloadAdapter.connect();
+    const payloadApp = express();
+    payloadApp.use(express.json());
+    payloadApp.use(idempotentExpress(payloadAdapter, { ttl: 60000 }));
+
+    let calls = 0;
+    payloadApp.post('/api/payload', (req, res) => {
+      calls++;
+      res.json({ calls, value: req.body.value });
+    });
+
+    const first = await request(payloadApp)
+      .post('/api/payload')
+      .set('Idempotency-Key', 'payload-key')
+      .send({ value: 'first' })
+      .expect(200);
+    const mismatch = await request(payloadApp)
+      .post('/api/payload')
+      .set('Idempotency-Key', 'payload-key')
+      .send({ value: 'second' })
+      .expect(200);
+    const replay = await request(payloadApp)
+      .post('/api/payload')
+      .set('Idempotency-Key', 'payload-key')
+      .send({ value: 'first' })
+      .expect(200);
+
+    expect(first.body).toEqual({ calls: 1, value: 'first' });
+    expect(mismatch.body).toEqual({ calls: 2, value: 'second' });
+    expect(replay.body).toEqual(first.body);
+    expect(calls).toBe(2);
+  });
+
+  it('should cache and replay DELETE responses when configured', async () => {
+    const deleteAdapter = new MemoryAdapter();
+    await deleteAdapter.connect();
+    const deleteApp = express();
+    deleteApp.use(express.json());
+    deleteApp.use(idempotentExpress(deleteAdapter, { ttl: 60000, methods: ['DELETE'] }));
+
+    let calls = 0;
+    deleteApp.delete('/api/resource', (_req, res) => {
+      calls++;
+      res.json({ calls });
+    });
+
+    await request(deleteApp)
+      .delete('/api/resource')
+      .set('Idempotency-Key', 'delete-key')
+      .expect(200);
+    const replay = await request(deleteApp)
+      .delete('/api/resource')
+      .set('Idempotency-Key', 'delete-key')
+      .expect(200);
+
+    expect(replay.body).toEqual({ calls: 1 });
+    expect(calls).toBe(1);
+  });
+
   it('should reject keys exceeding maxKeyLength with 400', async () => {
     const adapter2 = new MemoryAdapter();
     await adapter2.connect();
@@ -464,59 +611,98 @@ describe('Express Middleware E2E', () => {
     expect(r2.body).toEqual({ count: 1 });
   });
 
-  it('should release the lock on a dropped client connection', async () => {
+  it('should replay a delayed response after the client disconnects without rerunning the handler', async () => {
     const adapter2 = new MemoryAdapter();
     await adapter2.connect();
 
-    let releaseCount = 0;
+    let markReleased!: () => void;
+    const released = new Promise<void>((resolve) => {
+      markReleased = resolve;
+    });
     const originalRelease = adapter2.releaseLock.bind(adapter2);
     adapter2.releaseLock = async (key: string) => {
-      releaseCount++;
       await originalRelease(key);
+      markReleased();
     };
 
+    let markStored!: () => void;
+    const stored = new Promise<void>((resolve) => {
+      markStored = resolve;
+    });
+    const originalSet = adapter2.set.bind(adapter2);
+    adapter2.set = async (key, record) => {
+      await originalSet(key, record);
+      markStored();
+    };
+
+    let markStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    let markClosed!: () => void;
+    const closed = new Promise<void>((resolve) => {
+      markClosed = resolve;
+    });
+    let completeFirst!: () => void;
+    const firstMayComplete = new Promise<void>((resolve) => {
+      completeFirst = resolve;
+    });
+
+    let handlerCalls = 0;
     const app2 = express();
     app2.use(express.json());
+    app2.use((_req, res, next) => {
+      res.once('close', markClosed);
+      next();
+    });
     app2.use(idempotentExpress(adapter2, { ttl: 60000, lockTtl: 60000 }));
-
     app2.post('/api/slow', async (_req, res) => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      res.json({ ok: true });
+      handlerCalls++;
+      markStarted();
+      if (handlerCalls === 1) {
+        await firstMayComplete;
+      }
+      res.status(201).json({ handlerCalls });
     });
 
     const server = app2.listen(0);
-    const port = (server.address() as { port: number }).port;
-
     const aborter = new AbortController();
-    const fetchPromise = fetch(`http://127.0.0.1:${port}/api/slow`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': 'abort-key',
-      },
-      body: JSON.stringify({}),
-      signal: aborter.signal,
-    }).catch(() => undefined);
 
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    aborter.abort();
-    await fetchPromise;
+    try {
+      const port = (server.address() as { port: number }).port;
+      const firstRequest = fetch(`http://127.0.0.1:${port}/api/slow`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': 'abort-key',
+        },
+        body: JSON.stringify({}),
+        signal: aborter.signal,
+      }).catch(() => undefined);
 
-    // Wait for the close event to propagate and release the lock
-    // Use a longer timeout on slow CI runners
-    await new Promise<void>((resolve) => {
-      const check = (): void => {
-        if (releaseCount > 0) {
-          resolve();
-        } else {
-          setTimeout(check, 50);
-        }
-      };
-      setTimeout(check, 100);
-      setTimeout(resolve, 2000);
-    });
-    server.close();
+      await started;
+      aborter.abort();
+      await firstRequest;
+      await closed;
+      completeFirst();
+      await Promise.race([stored, released]);
 
-    expect(releaseCount).toBeGreaterThan(0);
+      const replay = await request(app2)
+        .post('/api/slow')
+        .set('Idempotency-Key', 'abort-key')
+        .send({})
+        .expect(201);
+
+      expect(handlerCalls).toBe(1);
+      expect(replay.body).toEqual({ handlerCalls: 1 });
+      await stored;
+    } finally {
+      completeFirst();
+      aborter.abort();
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
   });
 });

@@ -278,4 +278,15 @@ describe('IdempotencyMiddleware', () => {
     );
     expect(handler).not.toHaveBeenCalled();
   });
+
+  it('should preserve the handler result when lock release fails', async () => {
+    storage.releaseLock = vi.fn(async () => {
+      throw new Error('Release failed');
+    });
+    const handler = vi.fn().mockResolvedValue({ data: 'new' });
+
+    await expect(middleware.execute('release-error-key', {}, handler)).resolves.toEqual({
+      data: 'new',
+    });
+  });
 });

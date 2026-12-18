@@ -4,8 +4,9 @@ import type { StorageAdapter } from './StorageAdapter.js';
 import { deserializeResponse, serializeResponse } from './serialize.js';
 import type { CacheKeyOptions, IdempotencyConfig, IdempotencyRecord } from './types.js';
 
-interface ResolvedConfig extends Required<Omit<IdempotencyConfig, 'lockTtl'>> {
+interface ResolvedConfig extends Required<Omit<IdempotencyConfig, 'lockTtl' | 'getKey'>> {
   lockTtl: number;
+  getKey: IdempotencyConfig['getKey'];
 }
 
 export class IdempotencyMiddleware {
@@ -19,7 +20,7 @@ export class IdempotencyMiddleware {
       headerName: config.headerName ?? 'Idempotency-Key',
       ttl: config.ttl ?? 24 * 60 * 60 * 1000,
       methods: config.methods ?? ['POST', 'PUT', 'PATCH'],
-      getKey: config.getKey ?? ((): string | undefined => undefined),
+      getKey: config.getKey,
       shouldCache: config.shouldCache ?? ((): boolean => true),
       varyHeaders: config.varyHeaders ?? [],
       includeBodyInKey: config.includeBodyInKey ?? true,

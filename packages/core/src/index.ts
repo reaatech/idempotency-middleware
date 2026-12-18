@@ -12,4 +12,9 @@ export { IdempotencyMiddleware } from './middleware.js';
 // Adapters (zero-dependency)
 export type { StorageAdapter } from './StorageAdapter.js';
 export { deserializeResponse, serializeResponse } from './serialize.js';
-export type { CacheKeyOptions, IdempotencyConfig, IdempotencyRecord } from './types.js';
+export type {
+  CacheKeyOptions,
+  IdempotencyConfig,
+  IdempotencyRecord,
+  ShouldCacheContext,
+} from './types.js';

@@ -152,7 +152,11 @@ export function idempotentExpress(
           bodyCaptured = true;
           capturedBody = body;
         }
-        return originalJson(body);
+        try {
+          return originalJson(body);
+        } finally {
+          cleanup();
+        }
       };
 
       const originalSend = res.send.bind(res);
@@ -161,28 +165,65 @@ export function idempotentExpress(
           bodyCaptured = true;
           capturedBody = args[0];
         }
-        return originalSend(...args);
+        try {
+          return originalSend(...args);
+        } finally {
+          cleanup();
+        }
       };
 
-      const cleanup = (persist: boolean): void => {
+      const originalEnd = res.end.bind(res);
+      function end(callback?: () => void): Response;
+      function end(chunk: unknown, callback?: () => void): Response;
+      function end(chunk: unknown, encoding: BufferEncoding, callback?: () => void): Response;
+      function end(
+        chunkOrCallback?: unknown,
+        encodingOrCallback?: BufferEncoding | (() => void),
+        callback?: () => void,
+      ): Response {
+        if (
+          !bodyCaptured &&
+          chunkOrCallback !== undefined &&
+          typeof chunkOrCallback !== 'function'
+        ) {
+          bodyCaptured = true;
+          capturedBody = chunkOrCallback;
+        }
+        try {
+          if (typeof chunkOrCallback === 'function' || chunkOrCallback === undefined) {
+            return originalEnd(chunkOrCallback);
+          }
+          if (typeof encodingOrCallback === 'function') {
+            return originalEnd(chunkOrCallback, encodingOrCallback);
+          }
+          if (encodingOrCallback !== undefined) {
+            return originalEnd(chunkOrCallback, encodingOrCallback, callback);
+          }
+          return originalEnd(chunkOrCallback);
+        } finally {
+          cleanup();
+        }
+      }
+      res.end = end;
+
+      const cleanup = (): void => {
         if (cleanupRan) return;
         cleanupRan = true;
         void (async (): Promise<void> => {
-          if (persist) {
-            const body = bodyCaptured ? capturedBody : undefined;
-            if (shouldCache(body)) {
-              await storage
-                .set(cacheKey, {
-                  response: serializeResponse(body),
-                  statusCode: res.statusCode,
-                  headers: normalizeHeaders(res.getHeaders()),
-                  createdAt: Date.now(),
-                  ttl,
-                })
-                .catch(() => {
-                  // Best-effort
-                });
-            }
+          const body = bodyCaptured ? capturedBody : undefined;
+          const headers = normalizeHeaders(res.getHeaders());
+          if (shouldCache(body, { statusCode: res.statusCode, headers })) {
+            await storage
+              .set(cacheKey, {
+                response: serializeResponse(body),
+                statusCode: res.statusCode,
+                headers,
+                createdAt: Date.now(),
+                ttl,
+              })
+              .catch(() => {
+                // Best-effort
+              });
           }
           await storage.releaseLock(cacheKey).catch(() => {
             // Best-effort
@@ -190,8 +231,7 @@ export function idempotentExpress(
         })();
       };
 
-      res.on('finish', () => cleanup(true));
-      res.on('close', () => cleanup(false));
+      res.on('finish', cleanup);
 
       next();
     } catch (error) {

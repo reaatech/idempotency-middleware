@@ -69,11 +69,11 @@ const middleware = new IdempotencyMiddleware(storage, {
 
 #### `execute<T, R>(key, context, handler): Promise<R>`
 
-| Param | Type | Description |
-|---|---|---|
-| `key` | `string` | The idempotency key from the client |
-| `context` | `T` | Request context for cache key generation (method, path, body, headers) |
-| `handler` | `() => Promise<R>` | The function to execute on cache miss |
+| Param     | Type               | Description                                                            |
+| --------- | ------------------ | ---------------------------------------------------------------------- |
+| `key`     | `string`           | The idempotency key from the client                                    |
+| `context` | `T`                | Request context for cache key generation (method, path, body, headers) |
+| `handler` | `() => Promise<R>` | The function to execute on cache miss                                  |
 
 **Execution flow:**
 
@@ -87,19 +87,21 @@ const middleware = new IdempotencyMiddleware(storage, {
 
 ### `IdempotencyConfig`
 
-| Property | Type | Default | Description |
-|---|---|---|---|
-| `headerName` | `string` | `"Idempotency-Key"` | Header to extract the idempotency key from |
-| `ttl` | `number` | `86400000` (24h) | Cache TTL in milliseconds |
-| `methods` | `string[]` | `["POST", "PUT", "PATCH"]` | HTTP methods to apply idempotency to |
-| `getKey` | `(req) => string \| undefined` | — | Custom key extraction function |
-| `shouldCache` | `(response) => boolean` | `() => true` | Filter which responses to cache |
-| `varyHeaders` | `string[]` | `[]` | Headers to include in the cache key |
-| `includeBodyInKey` | `boolean` | `true` | Include request body hash in cache key |
-| `maxKeyLength` | `number` | `256` | Maximum idempotency key length |
-| `lockTimeout` | `number` | `30000` (30s) | Max time to wait for a lock |
-| `lockTtl` | `number` | `lockTimeout` | Lifetime of an acquired lock |
-| `lockPollInterval` | `number` | `100` | Interval between lock checks in ms |
+| Property           | Type                              | Default                    | Description                                                                |
+| ------------------ | --------------------------------- | -------------------------- | -------------------------------------------------------------------------- |
+| `headerName`       | `string`                          | `"Idempotency-Key"`        | Header to extract the idempotency key from                                 |
+| `ttl`              | `number`                          | `86400000` (24h)           | Cache TTL in milliseconds                                                  |
+| `methods`          | `string[]`                        | `["POST", "PUT", "PATCH"]` | HTTP methods to apply idempotency to                                       |
+| `getKey`           | `(req) => string \| undefined`    | —                          | Custom key extraction function                                             |
+| `shouldCache`      | `(response, context?) => boolean` | `() => true`               | Filter responses; framework adapters supply optional status/header context |
+| `varyHeaders`      | `string[]`                        | `[]`                       | Headers to include in the cache key                                        |
+| `includeBodyInKey` | `boolean`                         | `true`                     | Include request body hash in cache key                                     |
+| `maxKeyLength`     | `number`                          | `256`                      | Maximum idempotency key length                                             |
+| `lockTimeout`      | `number`                          | `30000` (30s)              | Max time to wait for a lock                                                |
+| `lockTtl`          | `number`                          | `lockTimeout`              | Lifetime of an acquired lock                                               |
+| `lockPollInterval` | `number`                          | `100`                      | Interval between lock checks in ms                                         |
+
+All durations (`ttl`, `lockTimeout`, `lockTtl`, and `lockPollInterval`) are milliseconds. Storage adapters perform any required conversion to their native expiry representation.
 
 ### `IdempotencyError`
 
@@ -117,22 +119,22 @@ throw new IdempotencyError(
 
 #### `IdempotencyErrorCode`
 
-| Code | Status | Recoverable | Description |
-|---|---|---|---|
-| `KEY_REQUIRED` | 400 | No | Missing or empty idempotency key |
-| `LOCK_TIMEOUT` | 409 | Yes | Lock acquisition or wait exceeded timeout |
-| `STORAGE_ERROR` | 503 | Yes | Storage operation failed (network, permissions) |
-| `SERIALIZATION_ERROR` | 500 | No | Response serialization failed |
-| `CONFLICT` | 409 | No | Lock holder crashed without storing a response |
-| `INVALID_CONFIG` | 500 | No | Misconfigured middleware |
-| `NOT_CONNECTED` | 500 | No | Adapter used before `connect()` was called |
+| Code                  | Status | Recoverable | Description                                     |
+| --------------------- | ------ | ----------- | ----------------------------------------------- |
+| `KEY_REQUIRED`        | 400    | No          | Missing or empty idempotency key                |
+| `LOCK_TIMEOUT`        | 409    | Yes         | Lock acquisition or wait exceeded timeout       |
+| `STORAGE_ERROR`       | 503    | Yes         | Storage operation failed (network, permissions) |
+| `SERIALIZATION_ERROR` | 500    | No          | Response serialization failed                   |
+| `CONFLICT`            | 409    | No          | Lock holder crashed without storing a response  |
+| `INVALID_CONFIG`      | 500    | No          | Misconfigured middleware                        |
+| `NOT_CONNECTED`       | 500    | No          | Adapter used before `connect()` was called      |
 
 #### Methods
 
-| Method | Returns | Description |
-|---|---|---|
+| Method            | Returns   | Description                                   |
+| ----------------- | --------- | --------------------------------------------- |
 | `isRecoverable()` | `boolean` | `true` for `LOCK_TIMEOUT` and `STORAGE_ERROR` |
-| `getStatusCode()` | `number` | HTTP status code for the error |
+| `getStatusCode()` | `number`  | HTTP status code for the error                |
 
 ### `StorageAdapter`
 
@@ -142,14 +144,30 @@ The interface all storage backends implement. Create your own adapter for any da
 import type { StorageAdapter, IdempotencyRecord } from '@reaatech/idempotency-middleware';
 
 class MyAdapter implements StorageAdapter {
-  async get(key: string): Promise<IdempotencyRecord | null> { /* ... */ }
-  async set(key: string, record: IdempotencyRecord): Promise<void> { /* ... */ }
-  async delete(key: string): Promise<void> { /* ... */ }
-  async connect(): Promise<void> { /* ... */ }
-  async disconnect(): Promise<void> { /* ... */ }
-  async acquireLock(key: string, ttl: number): Promise<boolean> { /* ... */ }
-  async releaseLock(key: string): Promise<void> { /* ... */ }
-  async waitForLock(key: string, timeout: number, pollInterval: number): Promise<void> { /* ... */ }
+  async get(key: string): Promise<IdempotencyRecord | null> {
+    /* ... */
+  }
+  async set(key: string, record: IdempotencyRecord): Promise<void> {
+    /* ... */
+  }
+  async delete(key: string): Promise<void> {
+    /* ... */
+  }
+  async connect(): Promise<void> {
+    /* ... */
+  }
+  async disconnect(): Promise<void> {
+    /* ... */
+  }
+  async acquireLock(key: string, ttl: number): Promise<boolean> {
+    /* ... */
+  }
+  async releaseLock(key: string): Promise<void> {
+    /* ... */
+  }
+  async waitForLock(key: string, timeout: number, pollInterval: number): Promise<void> {
+    /* ... */
+  }
 }
 ```
 
@@ -185,13 +203,13 @@ const result = await wrapped({ amount: 100 }, 'key-abc', { method: 'POST', path:
 
 #### `RawHandlerContext`
 
-| Property | Type | Description |
-|---|---|---|
-| `method` | `string` | HTTP method for cache key scoping |
-| `path` | `string` | Request path for cache key scoping |
-| `headers` | `Record<string, string>` | Headers for vary header extraction |
-| `body` | `unknown` | Request body |
-| `[key: string]` | `unknown` | Arbitrary additional context |
+| Property        | Type                     | Description                        |
+| --------------- | ------------------------ | ---------------------------------- |
+| `method`        | `string`                 | HTTP method for cache key scoping  |
+| `path`          | `string`                 | Request path for cache key scoping |
+| `headers`       | `Record<string, string>` | Headers for vary header extraction |
+| `body`          | `unknown`                | Request body                       |
+| `[key: string]` | `unknown`                | Arbitrary additional context       |
 
 ### Utilities
 
@@ -223,8 +241,8 @@ When two requests with the same idempotency key arrive concurrently, only the fi
 
 ```typescript
 const middleware = new IdempotencyMiddleware(storage, {
-  lockTimeout: 30000,    // Wait up to 30 seconds
-  lockTtl: 60000,        // Lock auto-expires after 60 seconds
+  lockTimeout: 30000, // Wait up to 30 seconds
+  lockTtl: 60000, // Lock auto-expires after 60 seconds
   lockPollInterval: 100, // Check every 100ms
 });
 
@@ -244,8 +262,8 @@ const middleware = new IdempotencyMiddleware(storage, {
     // Extract from a custom header
     return (req as Request).headers['x-idempotency-key'] as string;
   },
-  varyHeaders: ['Accept-Language'],    // Include language in key
-  includeBodyInKey: true,               // Different bodies = different keys (default)
+  varyHeaders: ['Accept-Language'], // Include language in key
+  includeBodyInKey: true, // Different bodies = different keys (default)
   shouldCache: (response) => {
     // Don't cache responses marked as transient
     if (response && typeof response === 'object' && 'transient' in response) return false;
@@ -277,13 +295,13 @@ await handler(event, event.Records[0].messageId);
 
 ## Related Packages
 
-| Package | Description |
-|---|---|
-| [`@reaatech/idempotency-middleware-express`](https://www.npmjs.com/package/@reaatech/idempotency-middleware-express) | Express middleware adapter |
-| [`@reaatech/idempotency-middleware-koa`](https://www.npmjs.com/package/@reaatech/idempotency-middleware-koa) | Koa middleware adapter |
-| [`@reaatech/idempotency-middleware-adapter-redis`](https://www.npmjs.com/package/@reaatech/idempotency-middleware-adapter-redis) | Redis storage adapter |
-| [`@reaatech/idempotency-middleware-adapter-dynamodb`](https://www.npmjs.com/package/@reaatech/idempotency-middleware-adapter-dynamodb) | DynamoDB storage adapter |
-| [`@reaatech/idempotency-middleware-adapter-firestore`](https://www.npmjs.com/package/@reaatech/idempotency-middleware-adapter-firestore) | Firestore storage adapter |
+| Package                                                                                                                                  | Description                |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| [`@reaatech/idempotency-middleware-express`](https://www.npmjs.com/package/@reaatech/idempotency-middleware-express)                     | Express middleware adapter |
+| [`@reaatech/idempotency-middleware-koa`](https://www.npmjs.com/package/@reaatech/idempotency-middleware-koa)                             | Koa middleware adapter     |
+| [`@reaatech/idempotency-middleware-adapter-redis`](https://www.npmjs.com/package/@reaatech/idempotency-middleware-adapter-redis)         | Redis storage adapter      |
+| [`@reaatech/idempotency-middleware-adapter-dynamodb`](https://www.npmjs.com/package/@reaatech/idempotency-middleware-adapter-dynamodb)   | DynamoDB storage adapter   |
+| [`@reaatech/idempotency-middleware-adapter-firestore`](https://www.npmjs.com/package/@reaatech/idempotency-middleware-adapter-firestore) | Firestore storage adapter  |
 
 ## License
 

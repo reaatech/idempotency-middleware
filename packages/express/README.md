@@ -19,9 +19,8 @@ pnpm add @reaatech/idempotency-middleware-express
 ## Feature Overview
 
 - **Route-level idempotency** — add `app.use(idempotentExpress(adapter))` before your routes
-- **Automatic body capture** — monkey-patches `res.json()` and `res.send()` to capture response bodies for caching
-- **`res.end()` support** — handles `204 No Content` and other body-less responses gracefully
-- **Client disconnect handling** — `close` event releases the lock without persisting incomplete responses
+- **Automatic body capture** — captures `res.json()`, `res.send()`, and `res.end()` responses for caching
+- **Client disconnect handling** — keeps the claim until the handler responds, then caches eligible responses even if the client has disconnected; abandoned claims expire after `lockTtl`
 - **Custom error handler** — pluggable `errorHandler` callback for idempotency errors
 - **Custom key extraction** — `getKey` option for extracting the idempotency key from any part of the request
 
@@ -70,25 +69,27 @@ curl -XPOST http://localhost:3000/charges \
 ```typescript
 import { idempotentExpress } from '@reaatech/idempotency-middleware-express';
 
-app.use(idempotentExpress(adapter, {
-  ttl: 60_000,
-  methods: ['POST', 'PUT'],
-}));
+app.use(
+  idempotentExpress(adapter, {
+    ttl: 60_000,
+    methods: ['POST', 'PUT'],
+  }),
+);
 ```
 
 #### Parameters
 
-| Param | Type | Description |
-|---|---|---|
-| `storage` | `StorageAdapter` | The storage adapter to use (from `@reaatech/idempotency-middleware` or any adapter package) |
-| `config` | `ExpressIdempotencyConfig` | Configuration options (see below) |
+| Param     | Type                       | Description                                                                                 |
+| --------- | -------------------------- | ------------------------------------------------------------------------------------------- |
+| `storage` | `StorageAdapter`           | The storage adapter to use (from `@reaatech/idempotency-middleware` or any adapter package) |
+| `config`  | `ExpressIdempotencyConfig` | Configuration options (see below)                                                           |
 
 #### `ExpressIdempotencyConfig`
 
 Extends `IdempotencyConfig` with one additional option:
 
-| Property | Type | Description |
-|---|---|---|
+| Property       | Type                                                                               | Description                           |
+| -------------- | ---------------------------------------------------------------------------------- | ------------------------------------- |
 | `errorHandler` | `(err: IdempotencyError, req: Request, res: Response, next: NextFunction) => void` | Custom handler for idempotency errors |
 
 All options from [`IdempotencyConfig`](https://www.npmjs.com/package/@reaatech/idempotency-middleware#idempotencyconfig) are also supported: `headerName`, `ttl`, `methods`, `getKey`, `shouldCache`, `varyHeaders`, `includeBodyInKey`, `maxKeyLength`, `lockTimeout`, `lockTtl`, `lockPollInterval`.
@@ -101,13 +102,13 @@ For each matching HTTP method request:
 2. **No key → pass through** — requests without an idempotency key bypass the middleware entirely
 3. **Cache check** — generates a cache key and checks storage for an existing response
 4. **Cache hit** — replays the cached status code, headers, and body directly
-5. **Cache miss** — acquires a distributed lock, patches `res.json()` / `res.send()`, passes control to `next()`
-6. **Response capture** — on `finish` event, caches the captured body + status code + headers
-7. **Client abort** — on `close` event (before `finish`), releases the lock without persisting
+5. **Cache miss** — acquires a distributed lock, patches `res.json()` / `res.send()` / `res.end()`, and passes control to `next()`
+6. **Response capture** — when the handler writes a response (or on `finish`), caches the captured body + status code + headers before releasing the claim
+7. **Client abort** — leaves the claim in place while the handler is still running; a later response is still cached, while abandoned work becomes retryable when `lockTtl` expires
 
 ### Response Capture
 
-The middleware patches `res.json()` and `res.send()` to intercept the response body. All response headers are captured via `res.getHeaders()`. On the next request with the same idempotency key, the exact status code, headers, and body are replayed:
+The middleware patches `res.json()`, `res.send()`, and `res.end()` to intercept the response body. All response headers are captured via `res.getHeaders()`. On the next request with the same idempotency key, the exact status code, headers, and body are replayed:
 
 ```typescript
 // Original request: res.status(201).json({ id: 1 })
@@ -122,46 +123,56 @@ Body-less responses (`res.status(204).end()`) are handled correctly — no body 
 ### Custom Error Handling
 
 ```typescript
-app.use(idempotentExpress(adapter, {
-  ttl: 60_000,
-  errorHandler: (err, req, res, next) => {
-    if (err.code === 'KEY_REQUIRED') {
-      res.status(400).json({ error: 'Missing idempotency key' });
-    } else if (err.isRecoverable()) {
-      res.status(503).json({ error: 'Temporarily unavailable, please retry' });
-    } else {
-      res.status(err.getStatusCode()).json({ error: err.message });
-    }
-  },
-}));
+app.use(
+  idempotentExpress(adapter, {
+    ttl: 60_000,
+    errorHandler: (err, req, res, next) => {
+      if (err.code === 'KEY_REQUIRED') {
+        res.status(400).json({ error: 'Missing idempotency key' });
+      } else if (err.isRecoverable()) {
+        res.status(503).json({ error: 'Temporarily unavailable, please retry' });
+      } else {
+        res.status(err.getStatusCode()).json({ error: err.message });
+      }
+    },
+  }),
+);
 ```
 
 ### Custom Key Extraction
 
 ```typescript
-app.use(idempotentExpress(adapter, {
-  getKey: (req) => req.headers['x-custom-idempotency-key'] as string,
-}));
+app.use(
+  idempotentExpress(adapter, {
+    getKey: (req) => req.headers['x-custom-idempotency-key'] as string,
+  }),
+);
 ```
 
 ### Selective Caching
 
 ```typescript
-app.use(idempotentExpress(adapter, {
-  shouldCache: (body) => {
-    // Don't cache responses with transient data
-    if (body && typeof body === 'object' && 'transient' in body) return false;
-    return true;
-  },
-}));
+app.use(
+  idempotentExpress(adapter, {
+    shouldCache: (body, context) => {
+      // Keep 5xx responses retryable using the optional response metadata.
+      if ((context?.statusCode ?? 200) >= 500) return false;
+      // Existing body-only callbacks remain supported.
+      if (body && typeof body === 'object' && 'transient' in body) return false;
+      return true;
+    },
+  }),
+);
 ```
 
 ### Vary Headers (Content Negotiation)
 
 ```typescript
-app.use(idempotentExpress(adapter, {
-  varyHeaders: ['Accept-Language', 'Accept-Encoding'],
-}));
+app.use(
+  idempotentExpress(adapter, {
+    varyHeaders: ['Accept-Language', 'Accept-Encoding'],
+  }),
+);
 // Same idempotency key, different Accept-Language → different cache keys
 ```
 

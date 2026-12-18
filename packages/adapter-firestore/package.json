@@ -37,16 +37,16 @@
     "clean": "rm -rf dist"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22.18.0"
   },
   "dependencies": {
     "@google-cloud/firestore": "^9.4.1",
     "@reaatech/idempotency-middleware": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^26.0.1",
-    "tsup": "^8.0.0",
-    "typescript": "^6.0.3",
-    "vitest": "^3.1.1"
+    "@types/node": "^26.6.12",
+    "tsup": "^9.0.0",
+    "typescript": "npm:@typescript/typescript6@6.0.2",
+    "vitest": "^5.1.2"
   }
 }

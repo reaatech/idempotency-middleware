@@ -54,36 +54,36 @@ const adapter = new FirestoreAdapter(firestore, 'my_collection');
 
 #### Constructor
 
-| Param | Type | Default | Description |
-|---|---|---|---|
-| `firestore` | `Firestore` | (required) | Configured Firestore client instance |
-| `collectionName` | `string` | `"idempotency_cache"` | The Firestore collection name |
+| Param            | Type        | Default               | Description                          |
+| ---------------- | ----------- | --------------------- | ------------------------------------ |
+| `firestore`      | `Firestore` | (required)            | Configured Firestore client instance |
+| `collectionName` | `string`    | `"idempotency_cache"` | The Firestore collection name        |
 
 #### Document Schema
 
 Each document in the collection stores:
 
-| Field | Type | Description |
-|---|---|---|
-| `response` | (any) | The cached response (serialized) |
-| `createdAt` | `number` | Epoch milliseconds |
-| `ttl` | `number` | TTL in milliseconds |
-| `expiresAt` | `Date` | Expiry timestamp (`createdAt + ttl`) — compatible with Firestore TTL policies |
+| Field       | Type     | Description                                                                   |
+| ----------- | -------- | ----------------------------------------------------------------------------- |
+| `response`  | (any)    | The cached response (serialized)                                              |
+| `createdAt` | `number` | Epoch milliseconds                                                            |
+| `ttl`       | `number` | TTL in milliseconds                                                           |
+| `expiresAt` | `Date`   | Expiry timestamp (`createdAt + ttl`) — compatible with Firestore TTL policies |
 
 #### Methods
 
 Implements the full `StorageAdapter` interface:
 
-| Method | Firestore Operation | Description |
-|---|---|---|
-| `connect()` | None | No-op (client is connectionless) |
-| `disconnect()` | None | No-op |
-| `get(key)` | `doc(key).get()` | Returns `null` if missing or expired |
-| `set(key, record)` | `doc(key).set(...)` with `expiresAt` Date | Overwrites existing documents |
-| `delete(key)` | `doc(key).delete()` | Removes the document |
-| `acquireLock(key, ttl)` | `runTransaction` on `lock:<key>` | Returns `true` on success, `false` if lock exists and is unexpired |
-| `releaseLock(key)` | `doc(lock:<key>).delete()` | Removes the lock document |
-| `waitForLock(key, timeout, pollInterval)` | `doc(lock:<key>).get()` | Polls until lock disappears, expires, or timeout |
+| Method                                    | Firestore Operation                       | Description                                                        |
+| ----------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------ |
+| `connect()`                               | None                                      | No-op (client is connectionless)                                   |
+| `disconnect()`                            | None                                      | No-op                                                              |
+| `get(key)`                                | `doc(key).get()`                          | Returns `null` if missing or expired                               |
+| `set(key, record)`                        | `doc(key).set(...)` with `expiresAt` Date | Overwrites existing documents                                      |
+| `delete(key)`                             | `doc(key).delete()`                       | Removes the document                                               |
+| `acquireLock(key, ttl)`                   | `runTransaction` on `lock:<key>`          | Returns `true` on success, `false` if lock exists and is unexpired |
+| `releaseLock(key)`                        | `doc(lock:<key>).delete()`                | Removes the lock document                                          |
+| `waitForLock(key, timeout, pollInterval)` | `doc(lock:<key>).get()`                   | Polls until lock disappears, expires, or timeout                   |
 
 ### Locking Design
 
@@ -123,15 +123,17 @@ const result = await middleware.execute('same-key', ctx, handler);
 // Only one handler executes. Both return the same cached result.
 ```
 
+Version 2 requires Node.js 22.18 or later and uses `@google-cloud/firestore` 9. Cache and lock TTL options remain milliseconds; `expiresAt` is derived from those milliseconds.
+
 ### Handling Firestore Latency
 
 Firestore transactions have higher latency than Redis but guarantee strong consistency. Consider these trade-offs:
 
 ```typescript
 const middleware = new IdempotencyMiddleware(storage, {
-  lockTimeout: 60_000,    // Longer timeout for Firestore latency
-  lockPollInterval: 500,  // Less frequent polling to save reads
-  ttl: 86_400_000,        // 24-hour cache
+  lockTimeout: 60_000, // Longer timeout for Firestore latency
+  lockPollInterval: 500, // Less frequent polling to save reads
+  ttl: 86_400_000, // 24-hour cache
 });
 ```
 

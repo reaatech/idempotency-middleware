@@ -19,6 +19,17 @@ export interface IdempotencyRecord {
 }
 
 /**
+ * Framework-provided response metadata for cache eligibility checks.
+ */
+export interface ShouldCacheContext {
+  /** HTTP response status code, when the integration has one. */
+  statusCode?: number;
+
+  /** HTTP response headers, when the integration has them. */
+  headers?: Record<string, string>;
+}
+
+/**
  * Configuration for idempotency middleware
  */
 export interface IdempotencyConfig {
@@ -60,12 +71,13 @@ export interface IdempotencyConfig {
    * Custom function to determine if a response should be cached.
    * Return `true` to cache the response, `false` to skip caching.
    *
-   * @param response - The response object from the handler
+   * @param response - The response body or thrown error from the handler
+   * @param context - HTTP status and headers when called by a framework integration
    * @returns Whether to cache the response
    *
    * @default Cache all responses (including errors) for true idempotency
    */
-  shouldCache?: (response: unknown) => boolean;
+  shouldCache?: (response: unknown, context?: ShouldCacheContext) => boolean;
 
   /**
    * Additional headers to include in the cache key.

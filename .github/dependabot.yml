@@ -4,6 +4,12 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-minor"]
+    open-pull-requests-limit: 10
+    versioning-strategy: increase
+    groups:
+      runtime:
+        dependency-type: "production"
+        update-types: ["major", "minor", "patch"]
+      toolchain:
+        dependency-type: "development"
+        update-types: ["major", "minor", "patch"]

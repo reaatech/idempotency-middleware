@@ -54,24 +54,24 @@ const adapter = new RedisAdapter(redisClient);
 
 #### Constructor
 
-| Param | Type | Description |
-|---|---|---|
+| Param    | Type    | Description                                                                  |
+| -------- | ------- | ---------------------------------------------------------------------------- |
 | `client` | `Redis` | A pre-configured [ioredis](https://github.com/redis/ioredis) client instance |
 
 #### Methods
 
 Implements the full `StorageAdapter` interface:
 
-| Method | Description |
-|---|---|
-| `connect()` | Pings Redis and marks the adapter as connected |
-| `disconnect()` | Calls `redis.quit()` and marks as disconnected |
-| `get(key)` | `GET key` → JSON parse → `IdempotencyRecord \| null` |
-| `set(key, record)` | `SET key data EX ttlSeconds` |
-| `delete(key)` | `DEL key` |
-| `acquireLock(key, ttl)` | `SET lock:key token EX ttl NX` — returns `true` on success |
-| `releaseLock(key)` | Lua `eval` — deletes lock only if the token matches |
-| `waitForLock(key, timeout, pollInterval)` | Polls `EXISTS lock:key` until released or timeout |
+| Method                                    | Description                                                |
+| ----------------------------------------- | ---------------------------------------------------------- |
+| `connect()`                               | Pings Redis and marks the adapter as connected             |
+| `disconnect()`                            | Calls `redis.quit()` and marks as disconnected             |
+| `get(key)`                                | `GET key` → JSON parse → `IdempotencyRecord \| null`       |
+| `set(key, record)`                        | `SET key data EX ttlSeconds`                               |
+| `delete(key)`                             | `DEL key`                                                  |
+| `acquireLock(key, ttl)`                   | `SET lock:key token EX ttl NX` — returns `true` on success |
+| `releaseLock(key)`                        | Lua `eval` — deletes lock only if the token matches        |
+| `waitForLock(key, timeout, pollInterval)` | Polls `EXISTS lock:key` until released or timeout          |
 
 ### Locking Design
 
@@ -118,14 +118,16 @@ const result = await middleware.execute('same-key', ctx, handler);
 // Only one handler executes. Both get the same cached result.
 ```
 
+Version 2 requires Node.js 22.18 or later and uses ioredis 6. Cache and lock TTL options remain milliseconds; Redis expiry rounds up to whole seconds.
+
 ### TTL and Lock Configuration
 
 ```typescript
 const middleware = new IdempotencyMiddleware(storage, {
-  ttl: 86_400_000,        // Cache responses for 24 hours
-  lockTimeout: 30_000,    // Wait up to 30 seconds for a lock
-  lockTtl: 60_000,        // Lock auto-expires after 60 seconds
-  lockPollInterval: 200,  // Check every 200ms
+  ttl: 86_400_000, // Cache responses for 24 hours
+  lockTimeout: 30_000, // Wait up to 30 seconds for a lock
+  lockTtl: 60_000, // Lock auto-expires after 60 seconds
+  lockPollInterval: 200, // Check every 200ms
 });
 ```
 

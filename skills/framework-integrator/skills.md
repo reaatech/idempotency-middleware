@@ -1,29 +1,34 @@
 # Framework Integrator Agent Skills
 
 ## Role
+
 Framework integration for Express, Koa, and raw handler wrappers to enable idempotency middleware usage across different Node.js frameworks.
 
 ## Capabilities
 
 ### 1. Express Middleware Integration
+
 - Create Express-compatible middleware functions
 - Handle Express request/response lifecycle
 - Integrate with Express error handling
 - Support Express context and locals
 
 ### 2. Koa Middleware Integration
+
 - Create Koa-compatible middleware functions
 - Handle Koa context (ctx) properly
 - Integrate with Koa error handling
 - Support Koa middleware composition
 
 ### 3. Raw Handler Wrapper
+
 - Create framework-agnostic wrapper functions
 - Support custom handler signatures
 - Handle context extraction and injection
 - Enable usage in non-HTTP environments
 
 ### 4. Framework-Agnostic Design
+
 - Abstract framework-specific details
 - Create unified interface across frameworks
 - Support custom framework adapters
@@ -32,12 +37,14 @@ Framework integration for Express, Koa, and raw handler wrappers to enable idemp
 ## Tools
 
 ### Framework Libraries
+
 - **express** - Express.js framework
 - **koa** - Koa.js framework
 - **@types/express** - TypeScript types for Express
 - **@types/koa** - TypeScript types for Koa
 
 ### Testing Tools
+
 - **supertest** - HTTP assertion library for Express
 - **koa-test** - Testing utilities for Koa
 - **jest** or **vitest** - Test frameworks
@@ -45,18 +52,21 @@ Framework integration for Express, Koa, and raw handler wrappers to enable idemp
 ## Constraints
 
 ### Compatibility Constraints
+
 - Must work with Express 4.x and 5.x
 - Must work with Koa 2.x
-- Must support Node.js 18+
+- Must support Node.js 22.18+
 - Must maintain backward compatibility
 
 ### Performance Constraints
+
 - Middleware overhead: <5ms
 - Memory footprint: <10MB per instance
 - No blocking operations in middleware
 - Efficient request/response handling
 
 ### Quality Constraints
+
 - Full TypeScript support
 - Comprehensive error handling
 - Proper type inference
@@ -65,18 +75,21 @@ Framework integration for Express, Koa, and raw handler wrappers to enable idemp
 ## Quality Standards
 
 ### Code Quality
+
 - **Type Safety**: Full TypeScript strict mode
 - **Error Handling**: All framework-specific errors handled
 - **Middleware Chain**: Proper next() handling
 - **Context Management**: Clean context isolation
 
 ### Integration Quality
+
 - **Framework Compliance**: Follow framework conventions
 - **Error Propagation**: Proper error handling per framework
 - **Request Lifecycle**: Respect framework lifecycle
 - **Response Handling**: Consistent response formatting
 
 ### Testing Quality
+
 - **Unit Tests**: Test each integration in isolation
 - **Integration Tests**: Test full request/response flow
 - **E2E Tests**: Test real-world scenarios
@@ -103,10 +116,7 @@ export interface ExpressIdempotencyConfig extends IdempotencyConfig {
  * Create Express middleware for idempotency.
  * Use with `app.use(idempotentExpress(adapter))` before your routes.
  */
-export function idempotentExpress(
-  storage: StorageAdapter,
-  config: ExpressIdempotencyConfig = {}
-) {
+export function idempotentExpress(storage: StorageAdapter, config: ExpressIdempotencyConfig = {}) {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
       // Skip if not a tracked method
@@ -128,9 +138,7 @@ export function idempotentExpress(
         idempotencyKey: key,
         method: req.method,
         path: req.path,
-        bodyHash: config.includeBodyInKey !== false
-          ? hashBody(req.body)
-          : undefined,
+        bodyHash: config.includeBodyInKey !== false ? hashBody(req.body) : undefined,
         varyHeaders: extractVaryHeaders(req.headers, config.varyHeaders),
       });
 
@@ -153,7 +161,7 @@ export function idempotentExpress(
         await storage.waitForLock(
           cacheKey,
           config.lockTimeout ?? 30000,
-          config.lockPollInterval ?? 100
+          config.lockPollInterval ?? 100,
         );
 
         const cached = await storage.get(cacheKey);
@@ -198,18 +206,19 @@ export function idempotentExpress(
         if (!bodyCaptured) {
           capturedBody = undefined; // e.g., res.end() or streaming
         }
-        await storage.set(cacheKey, {
-          response: capturedBody,
-          statusCode: res.statusCode,
-          headers: res.getHeaders() as Record<string, string>,
-          createdAt: Date.now(),
-          ttl: config.ttl ?? 86400000,
-        }).catch(() => {});
+        await storage
+          .set(cacheKey, {
+            response: capturedBody,
+            statusCode: res.statusCode,
+            headers: res.getHeaders() as Record<string, string>,
+            createdAt: Date.now(),
+            ttl: config.ttl ?? 86400000,
+          })
+          .catch(() => {});
         await storage.releaseLock(cacheKey).catch(() => {});
       });
 
       next();
-
     } catch (error) {
       if (error instanceof IdempotencyError && config.errorHandler) {
         return config.errorHandler(error, req, res, next);
@@ -226,7 +235,7 @@ export function idempotentExpress(
 export function withIdempotency<T = unknown>(
   storage: StorageAdapter,
   handler: (req: Request<T>, res: Response) => Promise<void>,
-  config: IdempotencyConfig = {}
+  config: IdempotencyConfig = {},
 ) {
   return async (req: Request<T>, res: Response, next: NextFunction) => {
     try {
@@ -241,9 +250,7 @@ export function withIdempotency<T = unknown>(
         idempotencyKey: key,
         method: req.method,
         path: req.path,
-        bodyHash: config.includeBodyInKey !== false
-          ? hashBody(req.body)
-          : undefined,
+        bodyHash: config.includeBodyInKey !== false ? hashBody(req.body) : undefined,
         varyHeaders: extractVaryHeaders(req.headers, config.varyHeaders),
       });
 
@@ -262,7 +269,7 @@ export function withIdempotency<T = unknown>(
         await storage.waitForLock(
           cacheKey,
           config.lockTimeout ?? 30000,
-          config.lockPollInterval ?? 100
+          config.lockPollInterval ?? 100,
         );
         const cached = await storage.get(cacheKey);
         if (!cached) {
@@ -280,21 +287,25 @@ export function withIdempotency<T = unknown>(
       try {
         await handler(req, res);
         // After handler completes, capture the response
-        await storage.set(cacheKey, {
-          response: res.body ?? undefined,
-          statusCode: res.statusCode,
-          headers: res.getHeaders() as Record<string, string>,
-          createdAt: Date.now(),
-          ttl: config.ttl ?? 86400000,
-        }).catch(() => {});
+        await storage
+          .set(cacheKey, {
+            response: res.body ?? undefined,
+            statusCode: res.statusCode,
+            headers: res.getHeaders() as Record<string, string>,
+            createdAt: Date.now(),
+            ttl: config.ttl ?? 86400000,
+          })
+          .catch(() => {});
       } catch (error) {
         // Cache error responses for idempotency
-        await storage.set(cacheKey, {
-          response: error,
-          statusCode: (error as { statusCode?: number })?.statusCode ?? 500,
-          createdAt: Date.now(),
-          ttl: Math.min(config.lockTimeout ?? 30000, config.ttl ?? 86400000),
-        }).catch(() => {});
+        await storage
+          .set(cacheKey, {
+            response: error,
+            statusCode: (error as { statusCode?: number })?.statusCode ?? 500,
+            createdAt: Date.now(),
+            ttl: Math.min(config.lockTimeout ?? 30000, config.ttl ?? 86400000),
+          })
+          .catch(() => {});
         throw error;
       } finally {
         await storage.releaseLock(cacheKey).catch(() => {});
@@ -324,10 +335,7 @@ export interface KoaIdempotencyConfig extends IdempotencyConfig {
 /**
  * Create Koa middleware for idempotency
  */
-export function idempotentKoa(
-  storage: StorageAdapter,
-  config: KoaIdempotencyConfig = {}
-) {
+export function idempotentKoa(storage: StorageAdapter, config: KoaIdempotencyConfig = {}) {
   return async (ctx: Context, next: Next) => {
     try {
       // Skip if not a tracked method
@@ -349,9 +357,7 @@ export function idempotentKoa(
         idempotencyKey: key,
         method: ctx.method,
         path: ctx.path,
-        bodyHash: config.includeBodyInKey !== false
-          ? hashBody(ctx.request.body)
-          : undefined,
+        bodyHash: config.includeBodyInKey !== false ? hashBody(ctx.request.body) : undefined,
         varyHeaders: extractVaryHeaders(ctx.headers, config.varyHeaders),
       });
 
@@ -375,7 +381,7 @@ export function idempotentKoa(
         await storage.waitForLock(
           cacheKey,
           config.lockTimeout ?? 30000,
-          config.lockPollInterval ?? 100
+          config.lockPollInterval ?? 100,
         );
         const cached = await storage.get(cacheKey);
         if (!cached) {
@@ -407,12 +413,14 @@ export function idempotentKoa(
         });
       } catch (error) {
         // Cache error responses for idempotency
-        await storage.set(cacheKey, {
-          response: error,
-          statusCode: (error as { status?: number })?.status ?? 500,
-          createdAt: Date.now(),
-          ttl: Math.min(config.lockTimeout ?? 30000, config.ttl ?? 86400000),
-        }).catch(() => {});
+        await storage
+          .set(cacheKey, {
+            response: error,
+            statusCode: (error as { status?: number })?.status ?? 500,
+            createdAt: Date.now(),
+            ttl: Math.min(config.lockTimeout ?? 30000, config.ttl ?? 86400000),
+          })
+          .catch(() => {});
         throw error;
       } finally {
         await storage.releaseLock(cacheKey).catch(() => {});
@@ -459,7 +467,7 @@ export interface RawHandlerContext {
  */
 export type RawHandler<TInput = unknown, TOutput = unknown> = (
   input: TInput,
-  context: RawHandlerContext
+  context: RawHandlerContext,
 ) => Promise<TOutput>;
 
 /**
@@ -468,18 +476,18 @@ export type RawHandler<TInput = unknown, TOutput = unknown> = (
 export function idempotentHandler<TInput = unknown, TOutput = unknown>(
   storage: StorageAdapter,
   handler: RawHandler<TInput, TOutput>,
-  config: IdempotencyConfig = {}
+  config: IdempotencyConfig = {},
 ) {
   return async (
     input: TInput,
     idempotencyKey: string,
-    context: Partial<RawHandlerContext> = {}
+    context: Partial<RawHandlerContext> = {},
   ): Promise<TOutput> => {
     // Validate idempotency key
     if (!idempotencyKey || idempotencyKey.trim() === '') {
       throw new IdempotencyError(
         IdempotencyErrorCode.KEY_REQUIRED,
-        'Idempotency key is required for raw handler'
+        'Idempotency key is required for raw handler',
       );
     }
 
@@ -487,9 +495,7 @@ export function idempotentHandler<TInput = unknown, TOutput = unknown>(
       idempotencyKey,
       method: context.method ?? 'POST',
       path: context.path ?? '/',
-      bodyHash: config.includeBodyInKey !== false
-        ? hashBody(input)
-        : undefined,
+      bodyHash: config.includeBodyInKey !== false ? hashBody(input) : undefined,
       varyHeaders: extractVaryHeaders(context.headers ?? {}, config.varyHeaders),
     });
 
@@ -508,13 +514,13 @@ export function idempotentHandler<TInput = unknown, TOutput = unknown>(
       await storage.waitForLock(
         cacheKey,
         config.lockTimeout ?? 30000,
-        config.lockPollInterval ?? 100
+        config.lockPollInterval ?? 100,
       );
       const cached = await storage.get(cacheKey);
       if (!cached) {
         throw new IdempotencyError(
           IdempotencyErrorCode.CONFLICT,
-          'Idempotency-Key In Use. The original request is still processing or failed. Please retry with a new key.'
+          'Idempotency-Key In Use. The original request is still processing or failed. Please retry with a new key.',
         );
       }
       if (cached.response instanceof Error) {
@@ -541,11 +547,13 @@ export function idempotentHandler<TInput = unknown, TOutput = unknown>(
       });
       return result;
     } catch (error) {
-      await storage.set(cacheKey, {
-        response: error,
-        createdAt: Date.now(),
-        ttl: Math.min(config.lockTimeout ?? 30000, config.ttl ?? 86400000),
-      }).catch(() => {});
+      await storage
+        .set(cacheKey, {
+          response: error,
+          createdAt: Date.now(),
+          ttl: Math.min(config.lockTimeout ?? 30000, config.ttl ?? 86400000),
+        })
+        .catch(() => {});
       throw error;
     } finally {
       await storage.releaseLock(cacheKey).catch(() => {});
@@ -557,7 +565,7 @@ export function idempotentHandler<TInput = unknown, TOutput = unknown>(
  * Helper to create context for common use cases
  */
 export function createHandlerContext(
-  overrides: Partial<RawHandlerContext> = {}
+  overrides: Partial<RawHandlerContext> = {},
 ): RawHandlerContext {
   return {
     method: 'POST',
@@ -597,12 +605,21 @@ export interface FrameworkAdapterOptions<Request, Response, Context> {
   /**
    * Get response for caching
    */
-  getResponse: (res: Response) => { statusCode?: number; body: unknown; headers?: Record<string, string> };
+  getResponse: (res: Response) => {
+    statusCode?: number;
+    body: unknown;
+    headers?: Record<string, string>;
+  };
 
   /**
    * Set response from cached result
    */
-  setResponse: (res: Response, result: unknown, statusCode?: number, headers?: Record<string, string>) => void;
+  setResponse: (
+    res: Response,
+    result: unknown,
+    statusCode?: number,
+    headers?: Record<string, string>,
+  ) => void;
 
   /**
    * Handle idempotency errors
@@ -616,7 +633,7 @@ export interface FrameworkAdapterOptions<Request, Response, Context> {
 export function createFrameworkAdapter<Request, Response, Context>(
   storage: StorageAdapter,
   options: FrameworkAdapterOptions<Request, Response, Context>,
-  config: IdempotencyConfig = {}
+  config: IdempotencyConfig = {},
 ) {
   return async (req: Request, res: Response, ctx: Context, next?: () => Promise<void>) => {
     try {
@@ -644,14 +661,11 @@ export function createFrameworkAdapter<Request, Response, Context>(
         await storage.waitForLock(
           cacheKey,
           config.lockTimeout ?? 30000,
-          config.lockPollInterval ?? 100
+          config.lockPollInterval ?? 100,
         );
         const cached = await storage.get(cacheKey);
         if (!cached) {
-          throw new IdempotencyError(
-            IdempotencyErrorCode.CONFLICT,
-            'Idempotency-Key In Use'
-          );
+          throw new IdempotencyError(IdempotencyErrorCode.CONFLICT, 'Idempotency-Key In Use');
         }
         options.setResponse(res, cached.response, cached.statusCode, cached.headers);
         return;
@@ -675,12 +689,14 @@ export function createFrameworkAdapter<Request, Response, Context>(
           ttl: config.ttl ?? 86400000,
         });
       } catch (error) {
-        await storage.set(cacheKey, {
-          response: error,
-          statusCode: (error as { statusCode?: number })?.statusCode ?? 500,
-          createdAt: Date.now(),
-          ttl: Math.min(config.lockTimeout ?? 30000, config.ttl ?? 86400000),
-        }).catch(() => {});
+        await storage
+          .set(cacheKey, {
+            response: error,
+            statusCode: (error as { statusCode?: number })?.statusCode ?? 500,
+            createdAt: Date.now(),
+            ttl: Math.min(config.lockTimeout ?? 30000, config.ttl ?? 86400000),
+          })
+          .catch(() => {});
         throw error;
       } finally {
         await storage.releaseLock(cacheKey).catch(() => {});
@@ -703,12 +719,14 @@ export function createFrameworkAdapter<Request, Response, Context>(
 ## Workflow Integration
 
 ### Input Reception
+
 1. Receive framework integration requirements
 2. Review middleware specifications
 3. Identify framework-specific considerations
 4. Create integration plan
 
 ### Implementation Phase
+
 1. Implement in `packages/{express,koa}/src/index.ts`
 2. Import core types from `@reaatech/idempotency-middleware`
 3. Handle framework lifecycle properly
@@ -717,12 +735,14 @@ export function createFrameworkAdapter<Request, Response, Context>(
 6. Optimize for performance
 
 ### Testing Phase
+
 1. Write unit tests for each integration
 2. Test framework-specific behaviors
 3. Test error scenarios
 4. Measure performance overhead
 
 ### Output Delivery
+
 1. Complete framework integrations
 2. Type definitions for each framework
 3. Integration test suite
@@ -731,6 +751,7 @@ export function createFrameworkAdapter<Request, Response, Context>(
 ## Communication Protocol
 
 ### With Core Developer
+
 ```json
 {
   "from": "framework-integrator",
@@ -749,6 +770,7 @@ export function createFrameworkAdapter<Request, Response, Context>(
 ```
 
 ### With Test Engineer
+
 ```json
 {
   "from": "framework-integrator",
@@ -771,12 +793,14 @@ export function createFrameworkAdapter<Request, Response, Context>(
 ## Success Metrics
 
 ### Integration Metrics
+
 - **Framework Support**: Express, Koa, raw handler
 - **Test Coverage**: >90% for each integration
 - **Performance**: <5ms middleware overhead
 - **Type Safety**: 100% TypeScript strict mode
 
 ### Quality Metrics
+
 - **Framework Compliance**: Follows framework conventions
 - **Error Handling**: Proper error propagation
 - **Documentation**: Complete usage examples
@@ -785,18 +809,21 @@ export function createFrameworkAdapter<Request, Response, Context>(
 ## Continuous Improvement
 
 ### Framework Updates
+
 - Stay updated on framework changes
 - Support new framework versions
 - Add support for new frameworks
 - Improve integration patterns
 
 ### Performance Optimization
+
 - Reduce middleware overhead
 - Optimize context extraction
 - Improve response handling
 - Add performance monitoring
 
 ### Feature Enhancement
+
 - Add support for more frameworks (Fastify, Hapi, etc.)
 - Implement streaming response support
 - Add WebSocket idempotency

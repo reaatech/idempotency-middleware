@@ -14,16 +14,16 @@ This document describes the multi-agent development system for the `@reaatech/id
 
 ### Core Agents
 
-| Agent | Role | Skills Directory |
-|-------|------|------------------|
-| **Architect** | System design, API design, technical decisions | `skills/architect/` |
-| **Core Developer** | TypeScript implementation, core logic | `skills/core-developer/` |
-| **Storage Specialist** | Storage adapter implementations | `skills/storage-specialist/` |
-| **Framework Integrator** | Express, Koa, and raw handler integrations | `skills/framework-integrator/` |
-| **Test Engineer** | Unit, integration, and E2E tests | `skills/test-engineer/` |
-| **DevOps Engineer** | CI/CD, build configuration, publishing | `skills/devops-engineer/` |
-| **Documentation Writer** | API docs, examples, README | `skills/documentation-writer/` |
-| **Code Reviewer** | Quality assurance, security review | `skills/code-reviewer/` |
+| Agent                    | Role                                           | Skills Directory               |
+| ------------------------ | ---------------------------------------------- | ------------------------------ |
+| **Architect**            | System design, API design, technical decisions | `skills/architect/`            |
+| **Core Developer**       | TypeScript implementation, core logic          | `skills/core-developer/`       |
+| **Storage Specialist**   | Storage adapter implementations                | `skills/storage-specialist/`   |
+| **Framework Integrator** | Express, Koa, and raw handler integrations     | `skills/framework-integrator/` |
+| **Test Engineer**        | Unit, integration, and E2E tests               | `skills/test-engineer/`        |
+| **DevOps Engineer**      | CI/CD, build configuration, publishing         | `skills/devops-engineer/`      |
+| **Documentation Writer** | API docs, examples, README                     | `skills/documentation-writer/` |
+| **Code Reviewer**        | Quality assurance, security review             | `skills/code-reviewer/`        |
 
 ---
 
@@ -78,17 +78,17 @@ idempotency-middleware/
 
 ## Toolchain
 
-| Concern | Tool | Config |
-|---|---|---|
-| Package manager | pnpm 10 | `pnpm-workspace.yaml`, `.npmrc` |
-| Monorepo orchestration | Turborepo 2 | `turbo.json` |
-| Build | tsup 8 (per package) | `tsup src/index.ts --format cjs,esm --dts --clean` |
-| Linting | Biome 1.9 | `biome.json` |
-| Formatting | Biome 1.9 | same config |
-| Testing | Vitest 3 | `vitest.config.ts` per package |
-| Type checking | TypeScript 5.8 | `tsconfig.typecheck.json` |
-| Versioning | Changesets | `.changeset/config.json` |
-| CI/CD | GitHub Actions | `.github/workflows/` |
+| Concern                | Tool                 | Config                                                                                                 |
+| ---------------------- | -------------------- | ------------------------------------------------------------------------------------------------------ |
+| Package manager        | pnpm 12.29           | `pnpm-workspace.yaml`, `.npmrc`                                                                        |
+| Monorepo orchestration | Turborepo 2          | `turbo.json`                                                                                           |
+| Build                  | tsup 9 (per package) | `tsup src/index.ts --format cjs,esm --dts --clean`; declaration builds use the TS 6 compiler API alias |
+| Linting                | Biome 2.6            | `biome.json`                                                                                           |
+| Formatting             | Biome 2.6            | same config                                                                                            |
+| Testing                | Vitest 5             | `vitest.config.ts` per package                                                                         |
+| Type checking          | TypeScript 7.1       | `tsconfig.typecheck.json`                                                                              |
+| Versioning             | Changesets           | `.changeset/config.json`                                                                               |
+| CI/CD                  | GitHub Actions       | `.github/workflows/`                                                                                   |
 
 ---
 
@@ -151,11 +151,11 @@ Production Ready
 
 ```typescript
 interface AgentMessage {
-  from: string;           // Sender agent name
-  to: string[];           // Recipient agent names
+  from: string; // Sender agent name
+  to: string[]; // Recipient agent names
   type: 'request' | 'response' | 'notification';
-  subject: string;        // Message subject
-  content: unknown;       // Message content
+  subject: string; // Message subject
+  content: unknown; // Message content
   priority: 'low' | 'normal' | 'high';
   requiresResponse: boolean;
 }
@@ -171,7 +171,16 @@ interface AgentMessage {
   "subject": "Implement StorageAdapter interface for Redis",
   "content": {
     "interface": "StorageAdapter",
-    "methods": ["get", "set", "delete", "connect", "disconnect", "acquireLock", "releaseLock", "waitForLock"],
+    "methods": [
+      "get",
+      "set",
+      "delete",
+      "connect",
+      "disconnect",
+      "acquireLock",
+      "releaseLock",
+      "waitForLock"
+    ],
     "package": "packages/adapter-redis",
     "deadline": "phase-2"
   },
@@ -203,23 +212,23 @@ This is a **public npm monorepo** (`@reaatech/idempotency-middleware` and 5 sibl
 - **Zero-Config Defaults**: The `MemoryAdapter` in `packages/core` must work out of the box with no configuration or external dependencies.
 - **Peer Dependencies**: Framework and storage backends are `peerDependencies` or `dependencies` of their respective packages. The core package must have zero production dependencies.
 - **Bundle Size**: Keep each package's bundle small. Core must have no transitive dependencies beyond `node:crypto` built-ins.
-- **Node.js 18+**: Must run on Node.js 18 and later.
+- **Node.js 22.18+**: Version 2 packages support Node.js 22.18, 24, 26, and later.
 - **Dual ESM/CJS**: Every publishable package must produce both ESM and CJS output via tsup.
 
 ## Quality Gates
 
 Before any code is merged, it must pass through these quality gates:
 
-| Gate | Responsible Agent | Criteria |
-|------|-------------------|----------|
-| **Type Safety** | Code Reviewer | No `any` types, strict null checks, `verbatimModuleSyntax` enabled |
-| **Test Coverage** | Test Engineer | >90% line coverage, >85% branch coverage (per package) |
-| **Security** | Code Reviewer | No vulnerabilities, input validation |
-| **Documentation** | Documentation Writer | TSDoc comments, README per package, examples |
-| **Build** | DevOps Engineer | Clean build via `turbo run build`, all packages produce `dist/` |
-| **Format & Lint** | Code Reviewer | Biome check passes (`biome check .`) |
-| **Type Check** | DevOps Engineer | `tsc --noEmit -p tsconfig.typecheck.json` passes |
-| **Performance** | Core Developer | No performance regressions |
+| Gate              | Responsible Agent    | Criteria                                                           |
+| ----------------- | -------------------- | ------------------------------------------------------------------ |
+| **Type Safety**   | Code Reviewer        | No `any` types, strict null checks, `verbatimModuleSyntax` enabled |
+| **Test Coverage** | Test Engineer        | >90% line coverage, >85% branch coverage (per package)             |
+| **Security**      | Code Reviewer        | No vulnerabilities, input validation                               |
+| **Documentation** | Documentation Writer | TSDoc comments, README per package, examples                       |
+| **Build**         | DevOps Engineer      | Clean build via `turbo run build`, all packages produce `dist/`    |
+| **Format & Lint** | Code Reviewer        | Biome check passes (`biome check .`)                               |
+| **Type Check**    | DevOps Engineer      | `tsc --noEmit -p tsconfig.typecheck.json` passes                   |
+| **Performance**   | Core Developer       | No performance regressions                                         |
 
 ---
 
@@ -272,6 +281,7 @@ git push                    # CI runs, opens "Version Packages" PR after merge
 ```
 
 The "Version Packages" PR:
+
 - Bumps versions per pending changesets
 - Generates per-package CHANGELOG entries
 - Updates inter-package `workspace:*` dependency ranges
@@ -288,7 +298,7 @@ agents:
   architect:
     enabled: true
     priority: high
-    timeout: 300  # seconds
+    timeout: 300 # seconds
 
   core-developer:
     enabled: true
@@ -330,10 +340,10 @@ agents:
 
 ## Version History
 
-| Version | Date | Changes |
-|---------|------|---------|
-| 1.0.0 | 2026-04-22 | Initial agent system design |
-| 1.1.0 | 2026-04-30 | Updated for monorepo structure, Biome, turborepo, Changesets |
+| Version | Date       | Changes                                                      |
+| ------- | ---------- | ------------------------------------------------------------ |
+| 1.0.0   | 2026-04-22 | Initial agent system design                                  |
+| 1.1.0   | 2026-04-30 | Updated for monorepo structure, Biome, turborepo, Changesets |
 
 ---
 

@@ -1,29 +1,34 @@
 # Documentation Writer Agent Skills
 
 ## Role
+
 Creating comprehensive documentation, API references, examples, and guides for the idempotency middleware project.
 
 ## Capabilities
 
 ### 1. API Documentation
+
 - Write TSDoc comments for all public APIs
 - Create comprehensive API reference documentation
 - Document configuration options and parameters
 - Provide usage examples for each API
 
 ### 2. User Guides
+
 - Write quick start guides
 - Create setup and installation guides
 - Document configuration options
 - Provide troubleshooting guides
 
 ### 3. Examples and Tutorials
+
 - Create working code examples
 - Write step-by-step tutorials
 - Provide integration examples for each framework
 - Document common use cases
 
 ### 4. Technical Writing
+
 - Write clear, concise documentation
 - Create architecture diagrams
 - Document best practices
@@ -32,12 +37,14 @@ Creating comprehensive documentation, API references, examples, and guides for t
 ## Tools
 
 ### Documentation Tools
+
 - **TypeDoc** - Automated API documentation
 - **Markdown** - Documentation format
 - **Mermaid.js** - Diagram creation
 - **Docusaurus** - Documentation site generator
 
 ### Code Tools
+
 - **TypeScript** - For type-safe examples
 - **tsx** - For running TypeScript examples
 - **Biome** - Code formatting and linting
@@ -46,18 +53,21 @@ Creating comprehensive documentation, API references, examples, and guides for t
 ## Constraints
 
 ### Documentation Constraints
+
 - All public APIs must be documented
 - Examples must be tested and working
 - Documentation must be up-to-date
 - Must support multiple frameworks
 
 ### Quality Constraints
+
 - Clear and concise writing
 - Consistent terminology
 - Proper grammar and spelling
 - Accessible to all skill levels
 
 ### Maintenance Constraints
+
 - Documentation must be versioned
 - Examples must be maintained
 - Breaking changes must be documented
@@ -66,18 +76,21 @@ Creating comprehensive documentation, API references, examples, and guides for t
 ## Quality Standards
 
 ### Content Quality
+
 - **Clarity**: Easy to understand
 - **Completeness**: All aspects covered
 - **Accuracy**: Technically correct
 - **Consistency**: Uniform style and tone
 
 ### Technical Quality
+
 - **Working Examples**: All code examples run
 - **Type Safety**: Examples are type-safe
 - **Best Practices**: Follow industry standards
 - **Security**: Secure coding practices
 
 ### User Experience
+
 - **Navigation**: Easy to find information
 - **Searchability**: Searchable content
 - **Readability**: Easy to read
@@ -87,7 +100,7 @@ Creating comprehensive documentation, API references, examples, and guides for t
 
 ### Example 1: TSDoc Comments
 
-```typescript
+````typescript
 /**
  * Configuration options for idempotency middleware.
  *
@@ -183,11 +196,11 @@ export interface IdempotencyConfig {
    */
   lockPollInterval?: number;
 }
-```
+````
 
 ### Example 2: README.md
 
-```markdown
+````markdown
 # @reaatech/idempotency-middleware
 
 Framework-agnostic idempotency cache middleware for TypeScript applications. Prevents duplicate execution of operations when clients retry requests.
@@ -209,6 +222,7 @@ pnpm add @reaatech/idempotency-middleware
 # or
 yarn add @reaatech/idempotency-middleware
 ```
+````
 
 ## Quick Start
 
@@ -253,13 +267,13 @@ app.use(async (ctx) => {
 
 ## Configuration
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `headerName` | `string` | `'Idempotency-Key'` | Header to extract idempotency key from |
-| `ttl` | `number` | `86400000` (24h) | Cache TTL in milliseconds |
-| `methods` | `string[]` | `['POST', 'PUT', 'PATCH']` | HTTP methods to apply idempotency to |
-| `varyHeaders` | `string[]` | `[]` | Headers to include in cache key |
-| `lockTimeout` | `number` | `30000` (30s) | Lock acquisition timeout |
+| Option        | Type       | Default                    | Description                            |
+| ------------- | ---------- | -------------------------- | -------------------------------------- |
+| `headerName`  | `string`   | `'Idempotency-Key'`        | Header to extract idempotency key from |
+| `ttl`         | `number`   | `86400000` (24h)           | Cache TTL in milliseconds              |
+| `methods`     | `string[]` | `['POST', 'PUT', 'PATCH']` | HTTP methods to apply idempotency to   |
+| `varyHeaders` | `string[]` | `[]`                       | Headers to include in cache key        |
+| `lockTimeout` | `number`   | `30000` (30s)              | Lock acquisition timeout               |
 
 ## Storage Adapters
 
@@ -305,7 +319,8 @@ const storage = new DynamoDBAdapter(client, 'idempotency-cache');
 ## License
 
 MIT
-```
+
+````
 
 ### Example 3: Tutorial - Handling Concurrent Requests
 
@@ -350,7 +365,7 @@ app.post('/api/payments', async (req, res) => {
   
   res.json(payment);
 });
-```
+````
 
 ## Testing Concurrent Requests
 
@@ -382,7 +397,7 @@ const responses = await Promise.all([
 ]);
 
 // All responses will be identical
-const results = await Promise.all(responses.map(r => r.json()));
+const results = await Promise.all(responses.map((r) => r.json()));
 console.log(results[0] === results[1]); // true
 console.log(results[1] === results[2]); // true
 ```
@@ -392,7 +407,7 @@ console.log(results[1] === results[2]); // true
 - Only one payment is processed
 - All requests receive the same response
 - No race conditions or duplicate charges
-```
+````
 
 ## Workflow Integration
 
@@ -437,9 +452,10 @@ console.log(results[1] === results[2]); // true
     }
   }
 }
-```
+````
 
 ### With Framework Integrator
+
 ```json
 {
   "from": "documentation-writer",
@@ -459,18 +475,21 @@ console.log(results[1] === results[2]); // true
 ## Success Metrics
 
 ### Documentation Metrics
+
 - **Coverage**: 100% of public APIs documented
 - **Examples**: At least 2 examples per major feature
 - **Tutorials**: Step-by-step guides for common use cases
 - **Clarity**: <2 questions per 100 readers
 
 ### Quality Metrics
+
 - **Accuracy**: 100% technically correct
 - **Working Code**: All examples tested and working
 - **Consistency**: Uniform style and terminology
 - **Accessibility**: Readable by all skill levels
 
 ### User Experience Metrics
+
 - **Findability**: Easy to find information
 - **Readability**: Clear and concise writing
 - **Completeness**: All questions answered
@@ -479,18 +498,21 @@ console.log(results[1] === results[2]); // true
 ## Continuous Improvement
 
 ### Content Enhancement
+
 - Add more examples
 - Improve explanations
 - Update for new features
 - Add video tutorials
 
 ### Process Improvement
+
 - Automate documentation generation
 - Improve review process
 - Enhance example testing
 - Streamline updates
 
 ### Tool Enhancement
+
 - Adopt better documentation tools
 - Improve search functionality
 - Add interactive examples
