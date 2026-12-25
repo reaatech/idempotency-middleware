@@ -1,5 +1,11 @@
 # @reaatech/idempotency-middleware-express
 
+## 2.0.1
+
+### Patch Changes
+
+- [#51](https://github.com/reaatech/idempotency-middleware/pull/51) [`58d2afc`](https://github.com/reaatech/idempotency-middleware/commit/58d2afc390d0f39cda2cd3a93a345527d761a86a) Thanks [@reaatech](https://github.com/reaatech)! - Correct the Quick Start examples to show that cached responses require the same request body with the default cache-key settings, and document that different payloads create different cache entries.
+
 ## 2.0.0
 
 ### Major Changes
