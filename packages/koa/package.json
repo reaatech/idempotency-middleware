@@ -1,6 +1,6 @@
 {
   "name": "@reaatech/idempotency-middleware-koa",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Koa middleware for @reaatech/idempotency-middleware",
   "license": "MIT",
   "author": "Rick Somers <rick@reaatech.com> (https://reaatech.com)",
