@@ -39,7 +39,7 @@ app.use(express.json());
 app.use(idempotentExpress(adapter));
 
 app.post('/charges', (req, res) => {
-  // If retried with the same Idempotency-Key header,
+  // If retried with the same Idempotency-Key header and request body,
   // this handler is not called again — the cached 201 is returned.
   res.status(201).json({ id: 1, amount: req.body.amount });
 });
@@ -54,12 +54,19 @@ curl -XPOST http://localhost:3000/charges \
   -d '{"amount": 100}'
 # → 201 { "id": 1, "amount": 100 }
 
-# Same key, same response — handler not re-executed
+# Same key and request body — handler not re-executed
+curl -XPOST http://localhost:3000/charges \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: abc-123" \
+  -d '{"amount": 100}'
+# → 201 { "id": 1, "amount": 100 }
+
+# Same key, different body — new cache entry, handler executes again
 curl -XPOST http://localhost:3000/charges \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: abc-123" \
   -d '{"amount": 200}'
-# → 201 { "id": 1, "amount": 100 }
+# → 201 { "id": 1, "amount": 200 }
 ```
 
 ## API Reference
@@ -108,7 +115,7 @@ For each matching HTTP method request:
 
 ### Response Capture
 
-The middleware patches `res.json()`, `res.send()`, and `res.end()` to intercept the response body. All response headers are captured via `res.getHeaders()`. On the next request with the same idempotency key, the exact status code, headers, and body are replayed:
+The middleware patches `res.json()`, `res.send()`, and `res.end()` to intercept the response body. All response headers are captured via `res.getHeaders()`. On a subsequent request that generates the same cache key, the exact status code, headers, and body are replayed:
 
 ```typescript
 // Original request: res.status(201).json({ id: 1 })

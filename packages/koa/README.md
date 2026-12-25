@@ -57,12 +57,19 @@ curl -XPOST http://localhost:3000/charges \
   -d '{"amount": 100}'
 # → 201 { "id": 1, "amount": 100 }
 
-# Same key, same response — handler not re-executed
+# Same key and request body — handler not re-executed
+curl -XPOST http://localhost:3000/charges \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: abc-123" \
+  -d '{"amount": 100}'
+# → 201 { "id": 1, "amount": 100 }
+
+# Same key, different body — new cache entry, handler executes again
 curl -XPOST http://localhost:3000/charges \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: abc-123" \
   -d '{"amount": 200}'
-# → 201 { "id": 1, "amount": 100 }
+# → 201 { "id": 1, "amount": 200 }
 ```
 
 ## API Reference
@@ -111,7 +118,7 @@ For each matching HTTP method request:
 
 ### Response Capture
 
-Unlike the Express adapter, the Koa adapter captures responses by reading `ctx.body` and `ctx.status` after `await next()` returns. All response headers are captured from `ctx.response.headers`. On the next request with the same idempotency key, the exact status code, headers, and body are replayed:
+Unlike the Express adapter, the Koa adapter captures responses by reading `ctx.body` and `ctx.status` after `await next()` returns. All response headers are captured from `ctx.response.headers`. On a subsequent request that generates the same cache key, the exact status code, headers, and body are replayed:
 
 ```typescript
 // Original request: ctx.status = 201; ctx.body = { id: 1 }
